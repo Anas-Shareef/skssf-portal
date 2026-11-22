@@ -9,20 +9,41 @@ import { effectiveLoanPermissions } from './permissions';
 const GOVERNANCE_COLUMNS = 'can_review_loans,can_approve_loans,can_review_repayments,can_verify_repayments';
 const PROFILE_COLUMNS_WITH_GOVERNANCE = `${PROFILE_COLUMNS},${GOVERNANCE_COLUMNS}`;
 
-const isMissingColumnError = (err: any) => !!err && (err.code === '42703' || err.code === 'PGRST204');
+const isMissingColumnError = (err: any) => {
+  if (!err) return false;
+  const msg = String(err.message || '').toLowerCase();
+  return err.code === '42703' ||
+    err.code === 'PGRST204' ||
+    err.code === 'PGRST205' ||
+    err.status === 400 ||
+    msg.includes('can_verify_repayments') ||
+    msg.includes('column') ||
+    msg.includes('does not exist');
+};
 
 const selectProfile = async (id: string): Promise<any> => {
-  const first = await supabase
-    .from('profiles')
-    .select(PROFILE_COLUMNS_WITH_GOVERNANCE)
-    .eq('id', id)
-    .maybeSingle();
-  if (!isMissingColumnError(first.error)) return first;
-  return supabase
-    .from('profiles')
-    .select(PROFILE_COLUMNS)
-    .eq('id', id)
-    .maybeSingle();
+  try {
+    const first = await supabase
+      .from('profiles')
+      .select(PROFILE_COLUMNS_WITH_GOVERNANCE)
+      .eq('id', id)
+      .maybeSingle();
+    if (!first.error) return first;
+    if (isMissingColumnError(first.error)) {
+      return await supabase
+        .from('profiles')
+        .select(PROFILE_COLUMNS)
+        .eq('id', id)
+        .maybeSingle();
+    }
+    return first;
+  } catch (err: any) {
+    return supabase
+      .from('profiles')
+      .select(PROFILE_COLUMNS)
+      .eq('id', id)
+      .maybeSingle();
+  }
 };
 
 const isTableMissingError = (err: any) => {
@@ -261,14 +282,16 @@ export const api = {
         throw new Error('FallbackToLoanRepayments');
       } catch (err: any) {
         if (isTableMissingError(err) || err.message === 'FallbackToLoanRepayments') {
-          const { data: loan } = await supabase.from('loans').select('id, amt, months, repayments').eq('loan_no', loanId).maybeSingle();
+          const { data: loan } = await supabase.from('loans').select('id, loan_no, loan_amount_approved, loan_amount_requested, repayment_period_months, repayments').eq('loan_no', loanId).maybeSingle();
           if (loan) {
+            const loanPrincipal = Number(loan.loan_amount_approved || loan.loan_amount_requested || 0);
+            const loanTenure = Number(loan.repayment_period_months || 1);
             const installments = (loan.repayments || []).map((r: any, idx: number) => ({
               id: r.id || `inst-${loan.id}-${idx}`,
               loan_id: loan.id,
               installment_number: idx + 1,
               due_date: r.due || r.due_date || '',
-              amount_due: Number(r.amt || r.amount_due || (loan.amt / (loan.months || 1))),
+              amount_due: Number(r.amt || r.amount_due || (loanPrincipal > 0 ? loanPrincipal / loanTenure : 0)),
               status: r.paid ? 'paid' : (r.request?.status === 'pending' ? 'pending' : (r.due && new Date(r.due) < new Date() ? 'overdue' : 'pending')),
               paid_date: r.paidDate || r.paid_date || null,
               paid_amount: r.paid_amount || null,
@@ -302,15 +325,17 @@ export const api = {
         throw new Error('FallbackToLoanRepayments');
       } catch (err: any) {
         if (isTableMissingError(err) || err.message === 'FallbackToLoanRepayments') {
-          const { data: loans } = await supabase.from('loans').select('id, amt, repayments');
+          const { data: loans } = await supabase.from('loans').select('id, loan_no, loan_amount_approved, loan_amount_requested, repayment_period_months, repayments');
           const allInsts: any[] = [];
           (loans || []).forEach((loan: any) => {
+            const loanPrincipal = Number(loan.loan_amount_approved || loan.loan_amount_requested || 0);
+            const loanTenure = Number(loan.repayment_period_months || (loan.repayments || []).length || 1);
             (loan.repayments || []).forEach((r: any, idx: number) => {
               allInsts.push({
                 due_date: r.due || r.due_date || '',
-                amount_due: Number(r.amt || (loan.amt / (loan.repayments.length || 1))),
+                amount_due: Number(r.amt || (loanPrincipal > 0 ? loanPrincipal / loanTenure : 0)),
                 status: r.paid ? 'paid' : (r.request?.status === 'pending' ? 'pending' : (r.due && new Date(r.due) < new Date() ? 'overdue' : 'pending')),
-                paid_amount: r.paid_amount || (r.paid ? r.amt : 0),
+                paid_amount: r.paid_amount || (r.paid ? (r.amt || (loanPrincipal / loanTenure)) : 0),
                 paid_date: r.paidDate || r.paid_date || null
               });
             });
@@ -348,6 +373,8 @@ export const api = {
           const { data: loans } = await supabase.from('loans').select('*');
           const allInsts: any[] = [];
           (loans || []).forEach((loan: any) => {
+            const loanPrincipal = Number(loan.loan_amount_approved || loan.loan_amount_requested || loan.amount || loan.amt || 0);
+            const loanTenure = Number(loan.repayment_period_months || (loan.repayments || []).length || 1);
             (loan.repayments || []).forEach((r: any, idx: number) => {
               allInsts.push({
                 id: r.id || `inst-${loan.id}-${idx}`,
@@ -361,7 +388,7 @@ export const api = {
                 },
                 installment_number: idx + 1,
                 due_date: r.due || r.due_date || '',
-                amount_due: Number(r.amt || (loan.amt / (loan.repayments.length || 1))),
+                amount_due: Number(r.amt || r.amount_due || (loanPrincipal > 0 ? loanPrincipal / loanTenure : 0)),
                 status: r.paid ? 'paid' : (r.request?.status === 'pending' ? 'pending' : (r.due && new Date(r.due) < new Date() ? 'overdue' : 'pending')),
                 paid_date: r.paidDate || r.paid_date || null,
                 paid_amount: r.paid_amount || null,
@@ -1275,8 +1302,13 @@ export const api = {
       const { data: loan, error: fetchErr } = await supabase.from('loans').select('*').eq('loan_no', loanId).single();
       if (fetchErr || !loan) throw new Error('Loan not found');
 
+      const loanPrincipal = Number(loan.loan_amount_approved || loan.loan_amount_requested || loan.amount || loan.amt || 0);
+      if (loanPrincipal <= 0) {
+        throw new Error('Cannot generate schedule for loan without approved amount.');
+      }
+
       const installmentsCount = frequency === 'one_time' ? 1 : (frequency === 'quarterly' ? Math.ceil(tenureMonths / 3) : tenureMonths);
-      const installmentAmount = Number((loan.amt / installmentsCount).toFixed(2));
+      const installmentAmount = Number((loanPrincipal / installmentsCount).toFixed(2));
 
       const installments: any[] = [];
       const repaymentsArrayForFallback: any[] = [];

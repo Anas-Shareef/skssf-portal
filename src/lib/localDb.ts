@@ -124,7 +124,7 @@ const mapLoanFromApi = (l: any, usersByUuid: Map<string, any>) => {
     name: l.name,
     branch: l.branch || user?.branch || '',
     mob: l.mob || user?.phone || '',
-    amt: Number(l.amount || l.amt || 0),
+    amt: Number(l.amount || l.amt || l.loan_amount_approved || l.loan_amount_requested || 0),
     purpose: l.purpose,
     purpDesc: l.purpose_desc || l.purpDesc || '',
     months: Number(l.months || 1),
