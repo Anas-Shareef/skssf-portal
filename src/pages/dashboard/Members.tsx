@@ -632,7 +632,7 @@ export default function Members() {
                       {getLoans(viewMember.id || viewMember.email).map((l: any) => (
                         <tr key={l.id} style={{ borderBottom: '1px solid var(--border)' }}>
                           <td style={{ padding: '10px 8px', fontWeight: 600 }}>{l.id}</td>
-                          <td style={{ padding: '10px 8px' }}>₹{l.amt?.toLocaleString()}</td>
+                          <td style={{ padding: '10px 8px' }}>₹{l.amt?.toLocaleString('en-IN')}</td>
                           <td style={{ padding: '10px 8px' }}>{l.purpose}</td>
                           <td style={{ padding: '10px 8px' }}>
                             <span className={`bdg ${l.status === 'approved' ? 'bdg-g' : l.status === 'pending' ? 'bdg-a' : 'bdg-r'}`}>{l.status}</span>

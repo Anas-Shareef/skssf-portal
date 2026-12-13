@@ -1,25 +1,24 @@
 import { useRef, useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Mail, Phone, User, UserRoundPlus, X } from 'lucide-react';
+import { BrandLogo } from '../components/BrandLogo';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../lib/api';
 import { supabase } from '../lib/supabaseClient';
 
-const SKSSF_LOGO = `data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgdmlld0JveD0iMCAwIDEwMCAxMDAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIGQ9Ik01MCA1TDg5IDI3LjdWNzIuM0w1MCA5NUwxMSA3Mi4zVjI3LjdMNTAgNVoiIGZpbGw9IndoaXRlIiBzdHJva2U9IiMxNDBCOEE2IiBzdHJva2Utd2lkdGg9IjQiLz4KPHBhdGggZD0iTTUwIDVMODkgMjcuN0w3My41IDM3TDUwIDE5LjVMMjYuNSAzN0wxMSAyNy43TDUwIDVaIiBmaWxsPSIjMDdBQUUxIi8+CjxwYXRoIGQ9Ik0xMSA3Mi4zTDUwIDk1TDg5IDcyLjNMODkgNjAuNUw1MCA4My41TDExIDYwLjVWMTcuM1oiIGZpbGw9IiMxNUEzNEEiLz4KPGcgY2xhc3M9Im1vc3F1ZSI+CjxwYXRoIGQ9Ik0zOCA3MEg2M0w2Mi41IDQ4QzYyLjUgNDggNTggMzggNTAgMzhDNDIgMzggMzcuNSA0OCAzNy41IDQ4TDY4IDcwWiIgZmlsbD0iIzMzMyIvPgo8cmVjdCB4PSIzNCIgeT0iNDgiIHdpZHRoPSIzIiBoZWlnaHQ9IjI1IiBmaWxsPSIjMzMzIi8+CjxjaXJjbGUgY3g9IjM1LjUiIGN5PSI0NyIgcj0iMS41IiBmaWxsPSIjMzMzIi8+CjwvZz4KPHBhdGggZD0iTTcwIDM1QzcwIDM4LjMxMzcgNjcuMzEzNyA0MSA2NCA0MUM2MC42ODYzIDQxIDU4IDM4LjMxMzcgNTggMzVDNTggMzEuNjg2MyA2MC42ODYzIDI5IDY0IDI5QzY3LjMxMzcgMjkgNzAgMzEuNjg2MyA3MCAzNVoiIGZpbGw9IiMzMzMiLz4KPC9zdmc+`;
-
 const ROLE_CFG: Record<string, { headline: React.ReactNode; copy: string; label: string }> = {
   'super-admin': {
-    headline: <>Authority<br className="br-desktop" />starts here</>,
+    headline: <>Authority{' '}<br className="br-desktop" />starts here</>,
     copy: 'System owner access for administrator control, approvals, and unit configuration.',
     label: 'Super Admin Portal',
   },
   admin: {
-    headline: <>Serve with<br className="br-desktop" />purpose</>,
+    headline: <>Serve with{' '}<br className="br-desktop" />purpose</>,
     copy: 'Review loan requests, manage members, and keep unit operations moving.',
     label: 'Admin Portal',
   },
   member: {
-    headline: <>Your journey<br className="br-desktop" />begins here</>,
+    headline: <>Your journey{' '}<br className="br-desktop" />begins here</>,
     copy: 'Apply for support, track repayments, and stay connected to unit services.',
     label: 'Member Portal',
   },
@@ -152,18 +151,12 @@ export default function RoleLogin({ mode = 'login' }: RoleLoginProps) {
         <button className="ll-back" onClick={() => navigate('/')}><ArrowLeft size={15} /> Back to Home</button>
         <div className="ll-body">
           <div className="ll-badge">
-            <div className="ll-badge-ic" style={{ background: '#fff', overflow: 'hidden' }}>
-              <img src={SKSSF_LOGO} alt="Logo" style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '4px' }} />
-            </div>
-            <div>
-              <div className="ll-badge-name">SKSSF eGov</div>
-              <div className="ll-badge-sub">{r.label}</div>
-            </div>
+            <BrandLogo size={42} onDark />
           </div>
           <div className="ll-h">{r.headline}</div>
           <div className="ll-p">{r.copy}</div>
         </div>
-        <div className="ll-foot">© {new Date().getFullYear()} SKSSF Poyanad Unit · Reg: 2773</div>
+        <div className="ll-foot">© {new Date().getFullYear()} Zytuna Knowledge Club · {r.label}</div>
       </div>
 
       <div className="lr">

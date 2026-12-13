@@ -1,9 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Lock, Eye, EyeOff, CheckCircle } from 'lucide-react';
+import { BrandLogo } from '../components/BrandLogo';
 import { supabase } from '../lib/supabaseClient';
-
-const SKSSF_LOGO = `data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgdmlld0JveD0iMCAwIDEwMCAxMDAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIGQ9Ik01MCA1TDg5IDI3LjdWNzIuM0w1MCA5NUwxMSA3Mi4zVjI3LjdMNTAgNVoiIGZpbGw9IndoaXRlIiBzdHJva2U9IiMxNDBCOEE2IiBzdHJva2Utd2lkdGg9IjQiLz4KPHBhdGggZD0iTTUwIDVMODkgMjcuN0w3My41IDM3TDUwIDE5LjVMMjYuNSAzN0wxMSAyNy43TDUwIDVaIiBmaWxsPSIjMDdBQUUxIi8+CjxwYXRoIGQ9Ik0xMSA3Mi4zTDUwIDk1TDg5IDcyLjNMODkgNjAuNUw1MCA4My41TDExIDYwLjVWMTcuM1oiIGZpbGw9IiMxNUEzNEEiLz4KPGcgY2xhc3M9Im1vc3F1ZSI+CjxwYXRoIGQ9Ik0zOCA3MEg2M0w2Mi41IDQ4QzYyLjUgNDggNTggMzggNTAgMzhDNDIgMzggMzcuNSA0OCAzNy41IDQ4TDY4IDcwWiIgZmlsbD0iIzMzMyIvPgo8cmVjdCB4PSIzNCIgeT0iNDgiIHdpZHRoPSIzIiBoZWlnaHQ9IjI1IiBmaWxsPSIjMzMzIi8+CjxjaXJjbGUgY3g9IjM1LjUiIGN5PSI0NyIgcj0iMS41IiBmaWxsPSIjMzMzIi8+CjwvZz4KPHBhdGggZD0iTTcwIDM1QzcwIDM4LjMxMzcgNjcuMzEzNyA0MSA2NCA0MUM2MC42ODYzIDQxIDU4IDM4LjMxMzcgNTggMzVDNTggMzEuNjg2MyA2MC42ODYzIDI5IDY0IDI5QzY3LjMxMzcgMjkgNzAgMzEuNjg2MyA3MCAzNVoiIGZpbGw9IiMzMzMiLz4KPC9zdmc+`;
 
 export default function ResetPassword() {
   const navigate = useNavigate();
@@ -75,18 +74,14 @@ export default function ResetPassword() {
       }}>
         {/* Logo + Title */}
         <div style={{ textAlign: 'center', marginBottom: '36px' }}>
-          <div style={{
-            width: '64px', height: '64px', borderRadius: '16px',
-            background: 'rgba(255,255,255,0.1)', margin: '0 auto 16px',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            <img src={SKSSF_LOGO} alt="SKSSF" style={{ width: '44px', height: '44px', objectFit: 'contain' }} />
+          <div className="flex justify-center mb-4">
+            <BrandLogo size={44} onDark />
           </div>
           <div style={{ fontSize: '22px', fontWeight: 700, color: '#fff', marginBottom: '6px' }}>
             {done ? 'Password Updated!' : 'Set New Password'}
           </div>
-          <div style={{ fontSize: '13.5px', color: 'rgba(255,255,255,0.55)' }}>
-            {done ? 'You can now sign in with your new password.' : 'SKSSF Poyanad Branch Portal'}
+          <div style={{ fontSize: '13.5px', color: 'rgba(255,255,255,0.72)' }}>
+            {done ? 'You can now sign in with your new password.' : 'Zytuna Knowledge Club Portal'}
           </div>
         </div>
 

@@ -103,7 +103,7 @@ export default function FiledLoans() {
       case 'PENDING_COORDINATOR_REVIEW':
         return <span className="bdg bdg-a">PENDING REVIEW</span>;
       case 'PENDING_APPROVAL_PANEL':
-        return <span className="bdg bdg-a" style={{ backgroundColor: '#6366f1' }}>UNDER REVIEW</span>;
+        return <span className="bdg bdg-t">UNDER REVIEW</span>;
       default:
         return <span className="bdg">{status.replace(/_/g, ' ')}</span>;
     }
@@ -146,9 +146,9 @@ export default function FiledLoans() {
           <div style={{ fontSize: '26px', fontWeight: 950, color: '#0f172a', marginTop: '4px' }}>{totalFiled}</div>
         </div>
 
-        <div className="card" style={{ padding: '20px', borderRadius: '20px', background: '#fff', border: '1.5px solid #e2e8f0' }}>
-          <div style={{ fontSize: '11px', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Under Review</div>
-          <div style={{ fontSize: '26px', fontWeight: 950, color: '#3b82f6', marginTop: '4px' }}>{underReviewCount}</div>
+        <div className="card" style={{ padding: '20px', borderRadius: '20px', background: 'var(--surface)', border: '1px solid var(--border)' }}>
+          <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--ink-500)', textTransform: 'uppercase' }}>Under Review</div>
+          <div style={{ fontSize: '26px', fontWeight: 950, color: 'var(--brand-700)', marginTop: '4px' }}>{underReviewCount}</div>
         </div>
 
         <div className="card" style={{ padding: '20px', borderRadius: '20px', background: '#fff', border: '1.5px solid #e2e8f0' }}>
@@ -251,7 +251,7 @@ export default function FiledLoans() {
                       </td>
 
                       <td style={{ padding: '16px 18px', fontWeight: 950, color: 'var(--teal)', fontSize: '15px' }}>
-                        ₹{Number(amount).toLocaleString()}
+                        ₹{Number(amount).toLocaleString('en-IN')}
                       </td>
 
                       <td style={{ padding: '16px 18px', fontSize: '13px', color: '#475569' }}>

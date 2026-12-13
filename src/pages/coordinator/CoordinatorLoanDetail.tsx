@@ -227,7 +227,7 @@ export default function CoordinatorLoanDetail() {
               <div className="rv-sec-t">💼 Loan Specifications</div>
               <div className="rv-row">
                 <div className="rv-k">Amount Requested</div>
-                <div className="rv-v" style={{ fontWeight: 900, color: 'var(--teal)', fontSize: '16px' }}>₹{(loan.loan_amount_requested || loan.amt).toLocaleString()}</div>
+                <div className="rv-v" style={{ fontWeight: 900, color: 'var(--teal)', fontSize: '16px' }}>₹{(loan.loan_amount_requested || loan.amt).toLocaleString('en-IN')}</div>
               </div>
               <div className="rv-row">
                 <div className="rv-k">Repayment Tenure</div>

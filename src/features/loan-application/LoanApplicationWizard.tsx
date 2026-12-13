@@ -598,7 +598,7 @@ export default function LoanApplicationWizard({
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', textAlign: 'center' }}>
                     <div style={{ background: '#fff', padding: '12px', borderRadius: '12px' }}>
                       <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>Total Loan</div>
-                      <div style={{ fontSize: '16px', fontWeight: 950, color: '#0f172a', marginTop: '2px' }}>₹{amountValue.toLocaleString()}</div>
+                      <div style={{ fontSize: '16px', fontWeight: 950, color: '#0f172a', marginTop: '2px' }}>₹{amountValue.toLocaleString('en-IN')}</div>
                     </div>
                     <div style={{ background: '#fff', padding: '12px', borderRadius: '12px' }}>
                       <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>Interest (പലിശ)</div>
@@ -606,7 +606,7 @@ export default function LoanApplicationWizard({
                     </div>
                     <div style={{ background: '#fff', padding: '12px', borderRadius: '12px' }}>
                       <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>Monthly Payment</div>
-                      <div style={{ fontSize: '16px', fontWeight: 950, color: 'var(--teal)', marginTop: '2px' }}>₹{calculatedEMI.toLocaleString()} / mo</div>
+                      <div style={{ fontSize: '16px', fontWeight: 950, color: 'var(--teal)', marginTop: '2px' }}>₹{calculatedEMI.toLocaleString('en-IN')} / mo</div>
                     </div>
                   </div>
                 </div>
@@ -858,7 +858,7 @@ export default function LoanApplicationWizard({
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '13px', color: '#334155' }}>
                   <div><b>Occupation:</b> {draft.occupation === 'Other' ? draft.otherOccupation : draft.occupation}</div>
                   <div><b>Employer:</b> {draft.employerName || 'N/A'}</div>
-                  <div><b>Monthly Income:</b> ₹{Number(draft.monthlyIncome).toLocaleString()}</div>
+                  <div><b>Monthly Income:</b> ₹{Number(draft.monthlyIncome).toLocaleString('en-IN')}</div>
                   <div><b>Income Source:</b> {draft.incomeSource}</div>
                 </div>
               </div>
@@ -870,7 +870,7 @@ export default function LoanApplicationWizard({
                   <button type="button" onClick={() => goToStep(3)} style={{ background: 'none', border: 'none', color: 'var(--teal)', fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}>Edit</button>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '13px', color: '#334155' }}>
-                  <div><b>Requested Amount:</b> <span style={{ color: 'var(--teal)', fontWeight: 900 }}>₹{Number(draft.amountRequested).toLocaleString()}</span></div>
+                  <div><b>Requested Amount:</b> <span style={{ color: 'var(--teal)', fontWeight: 900 }}>₹{Number(draft.amountRequested).toLocaleString('en-IN')}</span></div>
                   <div><b>Repayment Period:</b> {draft.repaymentMonths} Months</div>
                   <div><b>Category:</b> {draft.purposeCategory}</div>
                   <div><b>Interest:</b> <span style={{ color: '#10b981', fontWeight: 900 }}>₹0 (Interest-Free)</span></div>

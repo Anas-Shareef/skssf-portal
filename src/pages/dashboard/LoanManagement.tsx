@@ -356,7 +356,7 @@ export default function LoanManagement() {
     } else {
       // Admin/Superadmin edits are "management actions" and keep existing signatures
       localDb.updateLoan(editingLoan.id, updates);
-      localDb.addAuditLog(editingLoan.id, 'Management Edit', profile?.name || 'Admin', `Updated application details: ₹${updates.amt.toLocaleString()} / ${updates.months}mo.`);
+      localDb.addAuditLog(editingLoan.id, 'Management Edit', profile?.name || 'Admin', `Updated application details: ₹${updates.amt.toLocaleString('en-IN')} / ${updates.months}mo.`);
     }
 
     setEditingLoan(null);
@@ -386,7 +386,7 @@ export default function LoanManagement() {
 
     const map: Record<string, ReactElement> = {
       pending:   approvedCount > 0 
-        ? <span className="bdg bdg-a" style={{ background: '#eef2ff', color: '#6366f1', border: '1px solid #c7d2fe' }}>⏳ {approvedCount}/{threshold} Signed</span>
+        ? <span className="bdg bdg-t">⏳ {approvedCount}/{threshold} Signed</span>
         : <span className="bdg bdg-a">Pending</span>,
       approved:  <span className="bdg bdg-g">Approved</span>,
       completed: <span className="bdg bdg-b">Completed</span>,
@@ -581,7 +581,7 @@ export default function LoanManagement() {
                         <td>
                           <div>
                             <div style={{ fontSize: '14.5px', fontWeight: 950, color: 'var(--teal)' }}>
-                              ₹{(l.amt || l.amount || 0).toLocaleString()}
+                              ₹{(l.amt || l.amount || 0).toLocaleString('en-IN')}
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px', flexWrap: 'wrap' }}>
                               <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '6px', background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd', fontWeight: 800 }}>
@@ -682,7 +682,7 @@ export default function LoanManagement() {
                     {/* Amount & Category */}
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
                       <div style={{ fontSize: '17px', fontWeight: 950, color: 'var(--teal)' }}>
-                        ₹{(l.amt || l.amount || 0).toLocaleString()}
+                        ₹{(l.amt || l.amount || 0).toLocaleString('en-IN')}
                       </div>
                       <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
                         <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '6px', background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd', fontWeight: 800 }}>

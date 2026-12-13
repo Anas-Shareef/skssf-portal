@@ -87,7 +87,7 @@ export default function FiledLoanDetail() {
     const balance = selectedInst.amount_due - (selectedInst.amount_paid || 0);
 
     if (isNaN(paidVal) || paidVal <= 0 || paidVal > balance) {
-      showToast('e', `Payment amount cannot exceed remaining balance of ₹${balance.toLocaleString()}`);
+      showToast('e', `Payment amount cannot exceed remaining balance of ₹${balance.toLocaleString('en-IN')}`);
       return;
     }
 
@@ -183,7 +183,7 @@ export default function FiledLoanDetail() {
     const dueAmt = inst ? (inst.amount_due - (inst.amount_paid || 0)) : (loan.loan_amount_approved || loan.loan_amount_requested);
     const dueDateStr = inst?.due_date ? new Date(inst.due_date).toLocaleDateString() : 'due date';
     
-    const msg = `Dear ${name}, your SKSSF loan repayment of ₹${Number(dueAmt).toLocaleString()} is due on ${dueDateStr}. Please arrange payment at your earliest convenience. — ${profile?.name || 'Representative'}, SKSSF`;
+    const msg = `Dear ${name}, your SKSSF loan repayment of ₹${Number(dueAmt).toLocaleString('en-IN')} is due on ${dueDateStr}. Please arrange payment at your earliest convenience. — ${profile?.name || 'Representative'}, SKSSF`;
     setMsgText(msg);
     setShowNotifyModal(true);
   };
@@ -299,7 +299,7 @@ export default function FiledLoanDetail() {
               <div><b>WhatsApp:</b> {loan.applicant_whatsapp || 'Same as phone'}</div>
               <div><b>Date of Birth:</b> {loan.applicant_dob ? new Date(loan.applicant_dob).toLocaleDateString() : 'N/A'}</div>
               <div><b>Gender:</b> {loan.applicant_gender || 'N/A'}</div>
-              <div><b>Monthly Income:</b> ₹{Number(loan.monthly_income || 0).toLocaleString()}</div>
+              <div><b>Monthly Income:</b> ₹{Number(loan.monthly_income || 0).toLocaleString('en-IN')}</div>
               <div><b>Source of Income:</b> {loan.income_source || 'N/A'}</div>
               <div style={{ gridColumn: 'span 2' }}>
                 <b>Address:</b> {loan.applicant_address_house ? `${loan.applicant_address_house}, ${loan.applicant_address_street}, ${loan.applicant_address_city} - ${loan.applicant_address_pin}` : loan.requester_address}
@@ -314,8 +314,8 @@ export default function FiledLoanDetail() {
             </h3>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', fontSize: '13.5px' }}>
-              <div><b>Amount Requested:</b> <span style={{ color: 'var(--teal)', fontWeight: 900 }}>₹{Number(loan.loan_amount_requested || loan.amount || 0).toLocaleString()}</span></div>
-              <div><b>Amount Approved:</b> <span style={{ color: '#10b981', fontWeight: 900 }}>{loan.loan_amount_approved ? `₹${Number(loan.loan_amount_approved).toLocaleString()}` : '— (Pending Approval)'}</span></div>
+              <div><b>Amount Requested:</b> <span style={{ color: 'var(--teal)', fontWeight: 900 }}>₹{Number(loan.loan_amount_requested || loan.amount || 0).toLocaleString('en-IN')}</span></div>
+              <div><b>Amount Approved:</b> <span style={{ color: '#10b981', fontWeight: 900 }}>{loan.loan_amount_approved ? `₹${Number(loan.loan_amount_approved).toLocaleString('en-IN')}` : '— (Pending Approval)'}</span></div>
               <div><b>Repayment Period:</b> {loan.repayment_period_months || 12} Months</div>
               <div><b>Date Filed by Member:</b> {loan.created_at ? new Date(loan.created_at).toLocaleDateString() : '—'}</div>
               <div style={{ gridColumn: 'span 2' }}>
@@ -395,8 +395,8 @@ export default function FiledLoanDetail() {
                             >
                               <td style={{ padding: '14px 12px', fontWeight: 800 }}>#{inst.instalment_number}</td>
                               <td style={{ padding: '14px 12px', fontSize: '13px', fontWeight: 700 }}>{new Date(inst.due_date).toLocaleDateString()}</td>
-                              <td style={{ padding: '14px 12px', fontWeight: 900 }}>₹{Number(inst.amount_due).toLocaleString()}</td>
-                              <td style={{ padding: '14px 12px', color: '#10b981', fontWeight: 900 }}>₹{Number(inst.amount_paid || 0).toLocaleString()}</td>
+                              <td style={{ padding: '14px 12px', fontWeight: 900 }}>₹{Number(inst.amount_due).toLocaleString('en-IN')}</td>
+                              <td style={{ padding: '14px 12px', color: '#10b981', fontWeight: 900 }}>₹{Number(inst.amount_paid || 0).toLocaleString('en-IN')}</td>
                               <td style={{ padding: '14px 12px', fontSize: '12px', color: '#64748b' }}>
                                 {inst.payment_date ? new Date(inst.payment_date).toLocaleDateString() : '—'}
                               </td>
@@ -434,9 +434,9 @@ export default function FiledLoanDetail() {
                   {/* Summary Bar */}
                   <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '16px', border: '1px solid #e2e8f0' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 800, marginBottom: '8px' }}>
-                      <span>Total Loan: ₹{Number(totalLoanAmt).toLocaleString()}</span>
-                      <span>Paid: ₹{Number(totalPaidAmt).toLocaleString()}</span>
-                      <span>Outstanding: <b style={{ color: '#ef4444' }}>₹{Number(outstandingAmt).toLocaleString()}</b></span>
+                      <span>Total Loan: ₹{Number(totalLoanAmt).toLocaleString('en-IN')}</span>
+                      <span>Paid: ₹{Number(totalPaidAmt).toLocaleString('en-IN')}</span>
+                      <span>Outstanding: <b style={{ color: '#ef4444' }}>₹{Number(outstandingAmt).toLocaleString('en-IN')}</b></span>
                     </div>
 
                     <div style={{ width: '100%', height: '8px', background: '#e2e8f0', borderRadius: '4px', overflow: 'hidden' }}>
@@ -625,7 +625,7 @@ export default function FiledLoanDetail() {
                   required
                 />
                 <div style={{ fontSize: '11px', color: '#64748b', marginTop: '3px' }}>
-                  Remaining Due: ₹{Number(selectedInst.amount_due - (selectedInst.amount_paid || 0)).toLocaleString()}
+                  Remaining Due: ₹{Number(selectedInst.amount_due - (selectedInst.amount_paid || 0)).toLocaleString('en-IN')}
                 </div>
               </div>
 

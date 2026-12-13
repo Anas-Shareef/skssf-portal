@@ -237,7 +237,7 @@ export default function LoanReviewDrawer({
     : parsed.income
       ? parsed.income
       : loan.monthly_income
-        ? `₹${Number(loan.monthly_income).toLocaleString()}`
+        ? `₹${Number(loan.monthly_income).toLocaleString('en-IN')}`
         : '—';
 
   const applicantName = loan.applicant_name || loan.name || '';
@@ -404,7 +404,7 @@ export default function LoanReviewDrawer({
               <div className="amt-hero" style={{ marginBottom: 20 }}>
                 <div>
                   <div className="ah-lbl">Requested Amount</div>
-                  <div className="ah-num">₹{loan.amt?.toLocaleString()}</div>
+                  <div className="ah-num">₹{loan.amt?.toLocaleString('en-IN')}</div>
                   <div className="ah-words">Interest-Free Welfare Loan</div>
                 </div>
                 <div className="ah-r">
@@ -498,7 +498,7 @@ export default function LoanReviewDrawer({
                         <tr key={i}>
                           <td><b>#{i + 1}</b></td>
                           <td>{new Date(r.due).toLocaleDateString()}</td>
-                          <td><b>₹{r.amt?.toLocaleString()}</b></td>
+                          <td><b>₹{r.amt?.toLocaleString('en-IN')}</b></td>
                           <td>{r.paid ? <span className="bdg bdg-g" style={{ fontSize: 10 }}>Paid</span> : <span className="bdg bdg-a" style={{ fontSize: 10 }}>Due</span>}</td>
                         </tr>
                       ))}
@@ -699,7 +699,7 @@ export default function LoanReviewDrawer({
                       const assigned = assignedIds.length === 0 || assignedIds.includes(admin.id);
                       if (!assigned) return null;
                       const approval = (loan.approvals || []).find((ap: any) => ap.id === admin.id || ap.by === admin.name);
-                      const dotColor = approval?.status === 'approved' ? '#10b981' : approval?.status === 'rejected' ? '#ef4444' : '#6366f1';
+                      const dotColor = approval?.status === 'approved' ? 'var(--success)' : approval?.status === 'rejected' ? 'var(--danger)' : 'var(--brand-600)';
                       return (
                         <div key={admin.id} style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
                           <div style={{ position: 'relative' }}>
@@ -728,7 +728,7 @@ export default function LoanReviewDrawer({
                         const assignedIds: string[] = loan.assignedReviewers || [];
                         const assigned = assignedIds.length === 0 || assignedIds.includes(admin.id);
                         const approval = (loan.approvals || []).find((ap: any) => ap.id === admin.id || ap.by === admin.name);
-                        const dotColor = approval?.status === 'approved' ? '#10b981' : approval?.status === 'rejected' ? '#ef4444' : assigned ? '#6366f1' : '#e2e8f0';
+                        const dotColor = approval?.status === 'approved' ? 'var(--success)' : approval?.status === 'rejected' ? 'var(--danger)' : assigned ? 'var(--brand-600)' : 'var(--border)';
                         return (
                           <div
                             key={admin.id}

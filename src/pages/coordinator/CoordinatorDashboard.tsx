@@ -137,12 +137,12 @@ export default function CoordinatorDashboard() {
           <div className="card" style={{ background: '#fff', padding: '24px', borderRadius: '20px', border: '1.5px solid #f1f5f9' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ fontSize: '12px', fontWeight: 900, color: '#94a3b8', textTransform: 'uppercase' }}>Panel Votes Required</span>
-              <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'rgba(99, 102, 241, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6366f1' }}>
+              <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'var(--brand-100)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--brand-700)' }}>
                 <UserCheck size={20} />
               </div>
             </div>
-            <div style={{ fontSize: '32px', fontWeight: 950, color: '#0f172a', marginTop: '12px' }}>{stats.panelPending}</div>
-            <button className="bsm s" onClick={() => navigate('/coordinator/dashboard/panel-votes')} style={{ marginTop: '16px', width: '100%', fontSize: '12px', backgroundColor: '#6366f1' }}>
+            <div style={{ fontSize: '32px', fontWeight: 950, color: 'var(--ink-900)', marginTop: '12px' }}>{stats.panelPending}</div>
+            <button className="bsm s" onClick={() => navigate('/coordinator/dashboard/panel-votes')} style={{ marginTop: '16px', width: '100%', fontSize: '12px' }}>
               Go to Voting Panel
             </button>
           </div>
@@ -178,7 +178,7 @@ export default function CoordinatorDashboard() {
                         <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>{l.phone || l.requester_phone}</div>
                       </td>
                       <td style={{ padding: '16px 12px', fontWeight: 900, color: 'var(--teal)' }}>
-                        ₹{(l.loan_amount_requested || l.amt).toLocaleString()}
+                        ₹{(l.loan_amount_requested || l.amt).toLocaleString('en-IN')}
                       </td>
                       <td style={{ padding: '16px 12px' }}>
                         <span className={`bdg ${

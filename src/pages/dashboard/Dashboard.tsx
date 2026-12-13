@@ -1,25 +1,218 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useOutletContext } from 'react-router-dom';
+import {
+  ArrowRight,
+  Boxes,
+  Check,
+  CircleDollarSign,
+  ClipboardCheck,
+  Clock,
+  Copy,
+  FileText,
+  HandHeart,
+  Inbox,
+  Landmark,
+  PackageCheck,
+  Plus,
+  Share2,
+  TrendingUp,
+  Users,
+  Wallet,
+} from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import type { DateRangeKey, ShellOutletContext } from '../../layouts/DashboardLayout';
 import { localDb, syncFromBackend } from '../../lib/localDb';
+import {
+  formatCount,
+  formatDateIN,
+  formatINR,
+  formatINRCompact,
+  formatRelativeAge,
+} from '../../lib/format';
 import { supabase } from '../../lib/supabaseClient';
-import { FileText, Inbox, ClipboardList, User, Share2, Copy, CheckCircle, XCircle, Send, AlertTriangle, Plus, RotateCcw, Shield } from 'lucide-react';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { StatCard } from '../../components/ui/StatCard';
+import { StatusPill } from '../../components/ui/StatusPill';
+import { DashboardSkeleton, EmptyState } from '../../components/ui/EmptyState';
+import { AreaTrendChart, type TrendPoint } from '../../components/charts/AreaTrendChart';
+import { FundDonutChart } from '../../components/charts/FundDonutChart';
+import { EfficiencyGauge } from '../../components/charts/EfficiencyGauge';
+import { WeekdayBarChart, type WeekdayPoint } from '../../components/charts/WeekdayBarChart';
+
+const PERIOD_OPTIONS: { key: DateRangeKey; label: string }[] = [
+  { key: '7d', label: '7D' },
+  { key: '30d', label: '30D' },
+  { key: '90d', label: '90D' },
+  { key: '12m', label: '12M' },
+];
+
+const PERIOD_DAYS: Record<DateRangeKey, number> = {
+  '7d': 7,
+  '30d': 30,
+  '90d': 90,
+  '12m': 365,
+};
+
+function parseDateSafe(raw: unknown): Date | null {
+  if (!raw) return null;
+  const d = new Date(String(raw));
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function buildTrendSeries(
+  loans: any[],
+  donations: any[],
+  rangeKey: DateRangeKey,
+): {
+  points: TrendPoint[];
+  periodCollections: number;
+  periodDisbursals: number;
+  prevCollections: number;
+  hasPrevComparison: boolean;
+} {
+  const days = PERIOD_DAYS[rangeKey];
+  const now = new Date();
+  const bucketCount = rangeKey === '7d' ? 7 : rangeKey === '30d' ? 6 : rangeKey === '90d' ? 6 : 6;
+  const stepMs = (days * 86_400_000) / bucketCount;
+  const startMs = now.getTime() - days * 86_400_000;
+  const prevStartMs = startMs - days * 86_400_000;
+
+  const buckets = Array.from({ length: bucketCount }).map((_, idx) => {
+    const bEnd = new Date(startMs + (idx + 1) * stepMs);
+    const label =
+      rangeKey === '12m'
+        ? bEnd.toLocaleDateString('en-IN', { month: 'short' })
+        : bEnd.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    return { label, primary: 0, secondary: 0 };
+  });
+
+  let periodCollections = 0;
+  let periodDisbursals = 0;
+  let prevCollections = 0;
+
+  // Collect paid installments & donations as Collections; approved/completed loan amounts as Disbursals
+  loans.forEach((loan) => {
+    const isDisbursed = ['approved', 'completed'].includes(String(loan.status || '').toLowerCase());
+    const loanDate = parseDateSafe(loan.approvedDate || loan.submittedDate || loan.created_at);
+    if (isDisbursed && loanDate) {
+      const t = loanDate.getTime();
+      if (t >= startMs && t <= now.getTime()) {
+        const idx = Math.min(bucketCount - 1, Math.max(0, Math.floor((t - startMs) / stepMs)));
+        buckets[idx].secondary += Number(loan.amt || 0);
+        periodDisbursals += Number(loan.amt || 0);
+      }
+    }
+
+    const schedule = Array.isArray(loan.schedule) ? loan.schedule : [];
+    if (schedule.length > 0) {
+      schedule.forEach((inst: any) => {
+        if (inst.paid || inst.status === 'PAID' || inst.status === 'approved') {
+          const payDate = parseDateSafe(inst.paidDate || inst.paid_at || inst.dueDate || loan.submittedDate);
+          const amt = Number(inst.paidAmount || inst.amt || 0);
+          if (payDate && amt > 0) {
+            const t = payDate.getTime();
+            if (t >= startMs && t <= now.getTime()) {
+              const idx = Math.min(bucketCount - 1, Math.max(0, Math.floor((t - startMs) / stepMs)));
+              buckets[idx].primary += amt;
+              periodCollections += amt;
+            } else if (t >= prevStartMs && t < startMs) {
+              prevCollections += amt;
+            }
+          }
+        }
+      });
+    } else if (Number(loan.total_paid || 0) > 0 && loanDate) {
+      const t = loanDate.getTime();
+      const paid = Number(loan.total_paid || 0);
+      if (t >= startMs && t <= now.getTime()) {
+        const idx = Math.min(bucketCount - 1, Math.max(0, Math.floor((t - startMs) / stepMs)));
+        buckets[idx].primary += paid;
+        periodCollections += paid;
+      } else if (t >= prevStartMs && t < startMs) {
+        prevCollections += paid;
+      }
+    }
+  });
+
+  donations.forEach((don) => {
+    const donDate = parseDateSafe(don.date || don.created_at);
+    const amt = Number(don.amount || don.amt || 0);
+    if (donDate && amt > 0) {
+      const t = donDate.getTime();
+      if (t >= startMs && t <= now.getTime()) {
+        const idx = Math.min(bucketCount - 1, Math.max(0, Math.floor((t - startMs) / stepMs)));
+        buckets[idx].primary += amt;
+        periodCollections += amt;
+      } else if (t >= prevStartMs && t < startMs) {
+        prevCollections += amt;
+      }
+    }
+  });
+
+  return {
+    points: buckets,
+    periodCollections,
+    periodDisbursals,
+    prevCollections,
+    hasPrevComparison: prevCollections > 0,
+  };
+}
+
+function buildWeekdayActivity(loans: any[], donations: any[]): WeekdayPoint[] {
+  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const totals = days.map((day) => ({ day, amount: 0, count: 0 }));
+
+  loans.forEach((l) => {
+    const d = parseDateSafe(l.submittedDate || l.created_at);
+    if (d) {
+      const w = d.getDay();
+      totals[w].amount += Number(l.amt || 0);
+      totals[w].count += 1;
+    }
+  });
+
+  donations.forEach((don) => {
+    const d = parseDateSafe(don.date || don.created_at);
+    if (d) {
+      const w = d.getDay();
+      totals[w].amount += Number(don.amount || don.amt || 0);
+      totals[w].count += 1;
+    }
+  });
+
+  return totals;
+}
 
 export default function Dashboard() {
   const navigate = useNavigate();
   const { profile } = useAuth();
-  const role = profile?.role || 'member';
-  const prefix = role === 'super' ? '/super-admin/dashboard' : role === 'admin' ? '/admin/dashboard' : '/member/dashboard';
+  const outlet = useOutletContext<ShellOutletContext | undefined>();
+  const [localRange, setLocalRange] = useState<DateRangeKey>('30d');
+  const dateRange = outlet?.dateRange ?? localRange;
+  const setDateRange = outlet?.setDateRange ?? setLocalRange;
 
-  const [allLoans, setAllLoans] = useState(() => localDb.getLoans());
-  const [allUsers, setAllUsers] = useState(() => localDb.getUsers());
-  const [products, setProducts] = useState(() => localDb.getProducts());
-  const [units, setUnits] = useState(() => localDb.getUnits());
-  const [kits, setKits] = useState(() => localDb.getKits());
-  const [missions, setMissions] = useState(() => localDb.getCampaigns());
+  const role = profile?.role || 'member';
+  const prefix =
+    role === 'super'
+      ? '/super-admin/dashboard'
+      : role === 'admin'
+      ? '/admin/dashboard'
+      : '/member/dashboard';
+
+  const [allLoans, setAllLoans] = useState<any[]>(() => localDb.getLoans());
+  const [allUsers, setAllUsers] = useState<any[]>(() => localDb.getUsers());
+  const [products, setProducts] = useState<any[]>(() => localDb.getProducts());
+  const [units, setUnits] = useState<any[]>(() => localDb.getUnits());
+  const [kits, setKits] = useState<any[]>(() => localDb.getKits());
+  const [missions, setMissions] = useState<any[]>(() => localDb.getCampaigns());
+  const [donations, setDonations] = useState<any[]>(() => localDb.getDonations());
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
-    syncFromBackend();
+    setSyncing(true);
+    Promise.resolve(syncFromBackend()).finally(() => setSyncing(false));
+
     const handleUpdate = () => {
       setAllLoans(localDb.getLoans());
       setAllUsers(localDb.getUsers());
@@ -27,494 +220,575 @@ export default function Dashboard() {
       setUnits(localDb.getUnits());
       setKits(localDb.getKits());
       setMissions(localDb.getCampaigns());
+      setDonations(localDb.getDonations());
     };
     window.addEventListener('appDataUpdated', handleUpdate);
     return () => window.removeEventListener('appDataUpdated', handleUpdate);
   }, []);
-  
-  const isSuper  = profile?.role === 'super';
-  const isAdmin  = profile?.role === 'admin';
-  const isMember = profile?.role === 'member';
-  const branch   = profile?.branch || '';
 
-  // Results are already scoped by the backend API
-  const loans = allLoans;
-  
-  const totalDisbursed = loans.filter(l => ['approved', 'completed'].includes(l.status)).reduce((s, l) => s + l.amt, 0);
-  const totalCollected = loans.reduce((acc, l) => acc + (l.total_paid || 0), 0);
-  const collectionRate = totalDisbursed > 0 ? (totalCollected / totalDisbursed) * 100 : 0;
-  
-  const lowStock = products.filter(p => p.available_quantity < 5).length;
-  const activeMissions = missions.filter(m => m.stat === 'Active').length;
-  const checkedOutUnits = units.filter(u => u.status === 'Checked-out').length;
-
-  const fmt = (n: number) => `₹${(n / 1000).toFixed(1)}k`;
-
-  if (isMember) {
-    return <MemberDashboard loans={loans} profile={profile} navigate={navigate} totalCollected={totalCollected} />;
+  if (role === 'member') {
+    return <MemberDashboard profile={profile} navigate={navigate} />;
   }
 
-  if (isAdmin) {
-    return <AdminDashboard loans={allLoans} users={allUsers} products={products} units={units} profile={profile} navigate={navigate} />;
+  const isAdmin = role === 'admin';
+  const branch = profile?.branch || '';
+
+  const scopedLoans = useMemo(() => {
+    if (!isAdmin || !branch) return allLoans;
+    return allLoans.filter((l: any) => l.branch === branch || !l.branch);
+  }, [allLoans, isAdmin, branch]);
+
+  const scopedMembers = useMemo(() => {
+    const membersOnly = allUsers.filter((u: any) => u.role === 'member');
+    if (!isAdmin || !branch) return membersOnly;
+    return membersOnly.filter((u: any) => u.branch === branch);
+  }, [allUsers, isAdmin, branch]);
+
+  const pendingLoansList = useMemo(
+    () => scopedLoans.filter((l: any) => l.status === 'pending'),
+    [scopedLoans],
+  );
+  const approvedLoans = scopedLoans.filter((l: any) => l.status === 'approved');
+  const completedLoans = scopedLoans.filter((l: any) => l.status === 'completed');
+
+  const totalDisbursed = [...approvedLoans, ...completedLoans].reduce(
+    (s, l) => s + Number(l.amt || 0),
+    0,
+  );
+  const totalCollected = scopedLoans.reduce((s, l) => s + Number(l.total_paid || 0), 0);
+  const pendingValue = pendingLoansList.reduce((s, l) => s + Number(l.amt || 0), 0);
+  const outstandingValue = Math.max(0, totalDisbursed - totalCollected);
+  const collectionRate = totalDisbursed > 0 ? (totalCollected / totalDisbursed) * 100 : 0;
+
+  const totalDonations = donations.reduce((s, d) => s + Number(d.amount || d.amt || 0), 0);
+  const totalMissionRaised = missions.reduce((s, m) => s + Number(m.received || 0), 0);
+  const activeMembersCount = scopedMembers.filter((u: any) => u.active !== false).length;
+
+  const lowStockCount = products.filter((p: any) => Number(p.available_quantity || 0) < 5).length;
+  const checkedOutUnits = units.filter((u: any) => u.status === 'Checked-out' || u.status === 'checked_out').length;
+  const activeMissionsCount = missions.filter((m: any) => m.stat === 'Active').length;
+
+  const trend = useMemo(
+    () => buildTrendSeries(scopedLoans, donations, dateRange),
+    [scopedLoans, donations, dateRange],
+  );
+
+  const weekdayData = useMemo(
+    () => buildWeekdayActivity(scopedLoans, donations),
+    [scopedLoans, donations],
+  );
+  const hasWeekdayData = weekdayData.some((d) => d.count > 0);
+
+  const collectionsDelta = useMemo(() => {
+    if (!trend.hasPrevComparison || trend.prevCollections <= 0) return null;
+    const pct = ((trend.periodCollections - trend.prevCollections) / trend.prevCollections) * 100;
+    return {
+      value: `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`,
+      direction: (pct >= 0 ? 'up' : 'down') as 'up' | 'down',
+    };
+  }, [trend]);
+
+  const recentRows = useMemo(() => {
+    return [...scopedLoans]
+      .sort((a, b) => {
+        const da = parseDateSafe(a.submittedDate || a.created_at)?.getTime() || 0;
+        const db = parseDateSafe(b.submittedDate || b.created_at)?.getTime() || 0;
+        return db - da;
+      })
+      .slice(0, 6);
+  }, [scopedLoans]);
+
+  const handleCopyRef = (id: string) => {
+    if (!id) return;
+    navigator.clipboard?.writeText(id);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
+  };
+
+  if (syncing && allLoans.length === 0 && allUsers.length === 0) {
+    return <DashboardSkeleton />;
   }
 
   return (
-    <div className="dashboard-root" style={{ animation: 'fadeIn 0.5s ease' }}>
-      {/* ════════════════ HEADER SECTION ════════════════ */}
-      <div style={{ 
-        background: 'linear-gradient(135deg, var(--teal) 0%, var(--teal2) 100%)', 
-        padding: '30px 40px', borderRadius: 24, marginBottom: 30, color: '#fff',
-        position: 'relative', overflow: 'hidden', boxShadow: '0 20px 50px rgba(13,115,119,0.15)'
-      }}>
-        <div style={{ position: 'relative', zIndex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <h1 style={{ fontSize: 26, fontWeight: 900, margin: 0, letterSpacing: -0.5 }}>Mission Control</h1>
-            <div style={{ background: 'rgba(20,184,166,0.2)', color: '#14b8a6', padding: '4px 12px', borderRadius: 20, fontSize: 10, fontWeight: 900 }}>'GLOBAL OVERVIEW'</div>
-          </div>
-          <p style={{ fontSize: 14, color: '#94a3b8', marginTop: 6, opacity: 0.8 }}>Real-time synchronization across logistics and financial nodes</p>
+    <div className="space-y-5">
+      {/* Row 1: Page Header */}
+      <PageHeader
+        title="Dashboard"
+        subtitle={
+          isAdmin && branch
+            ? `Financial and operational overview for ${branch}`
+            : 'An overview of financial performance and platform activity'
+        }
+        badge={
+          isAdmin && branch ? (
+            <span className="zk-pill zk-pill-brand">Unit: {branch}</span>
+          ) : undefined
+        }
+      />
+
+      {/* Row 2: 4 KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+        <StatCard
+          label="Total Members"
+          value={formatCount(scopedMembers.length)}
+          numericValue={scopedMembers.length}
+          formatAnimated={(n) => formatCount(n)}
+          icon={Users}
+          delta={null}
+          comparisonText={`${formatCount(activeMembersCount)} active accounts`}
+          onClick={() => navigate(`${prefix}/members`)}
+        />
+
+        <StatCard
+          label="Total Disbursed"
+          value={formatINRCompact(totalDisbursed)}
+          numericValue={totalDisbursed}
+          formatAnimated={(n) => formatINRCompact(n)}
+          tooltipValue={formatINR(totalDisbursed)}
+          icon={Wallet}
+          delta={null}
+          comparisonText={`${formatCount(approvedLoans.length + completedLoans.length)} approved loans`}
+          footer={
+            <span>
+              Available/Recovered {formatINRCompact(totalCollected)} · Pending {formatINRCompact(pendingValue)} · Outstanding {formatINRCompact(outstandingValue)}
+            </span>
+          }
+          onClick={() => navigate(`${prefix}/loans`)}
+        />
+
+        <StatCard
+          label="Total Collections"
+          value={formatINRCompact(totalCollected)}
+          numericValue={totalCollected}
+          formatAnimated={(n) => formatINRCompact(n)}
+          tooltipValue={formatINR(totalCollected)}
+          icon={TrendingUp}
+          delta={collectionsDelta}
+          comparisonText={
+            trend.hasPrevComparison
+              ? `vs ${formatINRCompact(trend.prevCollections)} last period`
+              : 'No previous period'
+          }
+          sparkline={trend.points.map((p) => p.primary)}
+          onClick={() => navigate(`${prefix}/repayments`)}
+        />
+
+        <StatCard
+          label="Donations & Missions"
+          value={formatINRCompact(totalDonations + totalMissionRaised)}
+          numericValue={totalDonations + totalMissionRaised}
+          formatAnimated={(n) => formatINRCompact(n)}
+          tooltipValue={formatINR(totalDonations + totalMissionRaised)}
+          icon={HandHeart}
+          delta={null}
+          comparisonText={`${formatCount(activeMissionsCount)} active campaigns`}
+          onClick={() => navigate(`${prefix}/donations`)}
+        />
+      </div>
+
+      {/* Row 3: Hero Chart (span 8) + Fund Distribution Donut (span 4) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <div className="xl:col-span-8">
+          <AreaTrendChart
+            title="Collections vs Disbursals"
+            headlineValue={formatINRCompact(trend.periodCollections)}
+            headlineTooltip={formatINR(trend.periodCollections)}
+            delta={collectionsDelta}
+            comparisonLabel={
+              trend.hasPrevComparison ? 'vs previous period' : 'No previous period'
+            }
+            primaryLabel="Collections"
+            secondaryLabel="Disbursals"
+            points={trend.points}
+            periods={PERIOD_OPTIONS}
+            activePeriod={dateRange}
+            onPeriodChange={(p) => setDateRange(p as DateRangeKey)}
+            segments={[
+              {
+                label: 'Collections (Period)',
+                value: formatINR(trend.periodCollections),
+                sublabel: 'Repayments & donations',
+                accentColor: 'var(--brand-700)',
+              },
+              {
+                label: 'Disbursals (Period)',
+                value: formatINR(trend.periodDisbursals),
+                sublabel: 'Approved loan volume',
+                accentColor: 'var(--ink-400)',
+              },
+              {
+                label: 'Outstanding Balance',
+                value: formatINR(outstandingValue),
+                sublabel: 'Active receivable',
+                accentColor: 'var(--fund-emergency)',
+              },
+            ]}
+          />
         </div>
-        <div style={{ position: 'absolute', top: -100, right: -100, width: 300, height: 300, background: 'rgba(20,184,166,0.05)', borderRadius: '50%' }} />
+
+        <div className="xl:col-span-4">
+          <FundDonutChart
+            title="Fund Distribution"
+            centerCaption="Total funds"
+            slices={[
+              {
+                id: 'recovered',
+                label: 'Repayments Collected',
+                amount: totalCollected,
+                color: 'var(--fund-wallet)',
+              },
+              {
+                id: 'outstanding',
+                label: 'Active Loans Outstanding',
+                amount: outstandingValue,
+                color: 'var(--fund-chit)',
+              },
+              {
+                id: 'donations',
+                label: 'Donations Pool',
+                amount: totalDonations,
+                color: 'var(--fund-emergency)',
+              },
+              {
+                id: 'missions',
+                label: 'Campaign Funds',
+                amount: totalMissionRaised,
+                color: 'var(--fund-zythuna)',
+              },
+            ]}
+          />
+        </div>
       </div>
 
-      {/* ════════════════ STATS GRID ════════════════ */}
-      <div className="dash-stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 20, marginBottom: 30 }}>
-        {[
-          { l: 'Total Recovered', v: fmt(totalCollected), sub: `${collectionRate.toFixed(1)}% Recovery Rate`, ic: '📈', cl: 'var(--teal)' },
-          { l: 'Inventory Health', v: products.length, sub: `${lowStock} items low stock`, ic: '📦', cl: '#6366f1' },
-          { l: 'Active Missions', v: activeMissions, sub: `${checkedOutUnits} units in field`, ic: '🎯', cl: '#f59e0b' },
-          { l: 'Pipeline Queue', v: loans.filter(l => l.status === 'pending').length, sub: 'Action required', ic: '⏳', cl: '#ef4444' },
-        ].map((s, i) => (
-          <div key={i} className="card-hover" style={{ background: '#fff', padding: '24px', borderRadius: 20, border: '1.5px solid #f1f5f9', transition: 'all 0.3s' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <div style={{ width: 40, height: 40, borderRadius: 12, background: s.cl + '15', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20 }}>{s.ic}</div>
-              <div style={{ fontSize: 10, fontWeight: 900, color: '#94a3b8', textTransform: 'uppercase' }}>{s.l}</div>
+      {/* Row 4: Recent Activity / Transactions (span 8) + Pending Approvals (span 4) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <section className="xl:col-span-8 zk-card flex flex-col justify-between">
+          <div className="card-hd">
+            <div>
+              <h3 className="card-title m-0">Recent Loan &amp; Ledger Activity</h3>
+              <p className="m-0 mt-0.5 text-[12px]" style={{ color: 'var(--ink-500)' }}>
+                Latest welfare applications and repayment progress
+              </p>
             </div>
-            <div style={{ fontSize: 28, fontWeight: 900, color: '#0f172a', marginTop: 16 }}>{s.v}</div>
-            <div style={{ fontSize: 11, color: s.sub.includes('low') || s.sub.includes('Action') ? '#ef4444' : '#64748b', fontWeight: 700, marginTop: 4 }}>{s.sub}</div>
+            <button
+              type="button"
+              onClick={() => navigate(`${prefix}/repayments`)}
+              className="zk-btn zk-btn-secondary zk-btn-sm"
+            >
+              <span>View all</span>
+              <ArrowRight size={14} />
+            </button>
           </div>
-        ))}
-      </div>
 
-      <div className="dash-main-grid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 24 }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-          
-          {/* 1. Loan Management Dashboard */}
-          <div className="card" style={{ padding: 24, borderRadius: 24 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-              <h3 style={{ fontSize: 16, fontWeight: 900, color: '#0f172a', margin: 0 }}>📝 Loan Management Dashboard</h3>
-              <button className="bsm s" onClick={() => navigate(`${prefix}/loans`)}>Review All Apps →</button>
-            </div>
-            <div className="dash-loan-stats" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12, marginBottom: 20 }}>
-               {[
-                 { lbl: 'Pending Review', n: loans.filter(l => l.status === 'pending').length, cl: '#f59e0b', bg: '#fffbeb', bcl: '#fbbf24' },
-                 { lbl: 'Approved Cases', n: loans.filter(l => l.status === 'approved').length, cl: '#10b981', bg: '#f0fdf4', bcl: '#34d399' },
-                 { lbl: 'Rejected Cases', n: loans.filter(l => l.status === 'rejected').length, cl: '#ef4444', bg: '#fef2f2', bcl: '#f87171' },
-               ].map((x, i) => (
-                 <div key={i} style={{ padding: '16px 12px', borderRadius: 16, background: x.bg, border: `1.5px solid ${x.cl}15`, borderLeft: `4px solid ${x.bcl}`, textAlign: 'center', boxShadow: '0 4px 12px rgba(0,0,0,0.03)' }}>
-                    <div style={{ fontSize: 22, fontWeight: 950, color: x.cl }}>{x.n}</div>
-                    <div style={{ fontSize: 9, fontWeight: 800, color: x.cl, textTransform: 'uppercase', marginTop: 4, letterSpacing: '0.3px' }}>{x.lbl}</div>
-                 </div>
-               ))}
-            </div>
-            <div className="mobile-table-hide tbl-wrap">
-               <table style={{ width: '100%' }}>
+          {recentRows.length === 0 ? (
+            <EmptyState
+              icon={CircleDollarSign}
+              title="No ledger activity yet"
+              description="Submitted loan applications and repayments will appear here automatically."
+              action={
+                <button
+                  type="button"
+                  onClick={() => navigate(`${prefix}/loans`)}
+                  className="zk-btn zk-btn-primary zk-btn-sm"
+                >
+                  Open Loan Management
+                </button>
+              }
+            />
+          ) : (
+            <>
+              <div className="mobile-table-hide tbl-wrap">
+                <table>
                   <thead>
-                    <tr style={{ borderBottom: '1.5px solid #f1f5f9' }}>
-                      <th style={{ textAlign: 'left', padding: '12px', fontSize: 11, color: '#94a3b8' }}>APPLICANT</th>
-                      <th style={{ textAlign: 'left', padding: '12px', fontSize: 11, color: '#94a3b8' }}>PURPOSE</th>
-                      <th style={{ textAlign: 'left', padding: '12px', fontSize: 11, color: '#94a3b8' }}>SUBMITTED</th>
+                    <tr>
+                      <th>Reference</th>
+                      <th>Member</th>
+                      <th>Category</th>
+                      <th>Date</th>
+                      <th style={{ textAlign: 'right' }}>Amount</th>
+                      <th>Status</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {loans.filter(l => l.status === 'pending').slice(0, 3).map((l: any) => (
-                      <tr key={l.id} style={{ borderBottom: '1px solid #f8fafc' }}>
-                        <td style={{ padding: '14px 12px' }}>
-                          <div style={{ fontWeight: 800, fontSize: 13 }}>{l.name}</div>
-                          <div style={{ fontSize: 10, color: '#64748b' }}>₹{l.amt.toLocaleString()}</div>
-                        </td>
-                        <td style={{ padding: '14px 12px' }}>
-                          <div style={{ fontSize: 12, color: '#1e293b' }}>{l.purpose}</div>
-                        </td>
-                        <td style={{ padding: '14px 12px' }}>
-                          <div style={{ fontSize: 11, color: '#64748b' }}>{new Date(l.submittedDate || Date.now()).toLocaleDateString()}</div>
-                        </td>
-                      </tr>
-                    ))}
-                    {loans.filter(l => l.status === 'pending').length === 0 && (
-                      <tr><td colSpan={3} style={{ padding: 20, textAlign: 'center', color: '#94a3b8', fontSize: 12 }}>No pending applications at this time.</td></tr>
-                    )}
-                  </tbody>
-               </table>
-            </div>
-
-            <div className="mobile-card-list">
-              {loans.filter(l => l.status === 'pending').slice(0, 3).map((l: any) => (
-                <div key={l.id} className="glass-card" style={{ padding: 16, borderRadius: 16, border: '1px solid #e2e8f0' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                    <div style={{ fontWeight: 900, fontSize: 14, color: '#0f172a' }}>{l.name}</div>
-                    <div style={{ background: '#fffbeb', color: '#f59e0b', fontSize: 10, fontWeight: 900, padding: '4px 10px', borderRadius: 20 }}>PENDING</div>
-                  </div>
-                  <div style={{ fontSize: 12, color: '#64748b', marginBottom: 12 }}>{l.purpose}</div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div style={{ fontWeight: 950, color: 'var(--teal)', fontSize: 15 }}>₹{l.amt.toLocaleString()}</div>
-                    <div style={{ fontSize: 11, color: '#94a3b8' }}>{new Date(l.submittedDate || Date.now()).toLocaleDateString()}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* 2. Repayment Portal Activity */}
-          <div className="card" style={{ padding: 24, borderRadius: 24 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-              <h3 style={{ fontSize: 16, fontWeight: 900, color: '#0f172a', margin: 0 }}>⚡ Repayment Portal Activity</h3>
-              <button className="bsm s" onClick={() => navigate(`${prefix}/repayments`)}>View Portal →</button>
-            </div>
-            <div className="mobile-table-hide tbl-wrap">
-               <table style={{ width: '100%' }}>
-                  <thead>
-                    <tr style={{ borderBottom: '1.5px solid #f1f5f9' }}>
-                      <th style={{ textAlign: 'left', padding: '12px', fontSize: 11, color: '#94a3b8' }}>MEMBER / ID</th>
-                      <th style={{ textAlign: 'left', padding: '12px', fontSize: 11, color: '#94a3b8' }}>AMOUNT</th>
-                      <th style={{ textAlign: 'left', padding: '12px', fontSize: 11, color: '#94a3b8' }}>PROGRESS</th>
-                      <th style={{ textAlign: 'left', padding: '12px', fontSize: 11, color: '#94a3b8' }}>STATUS</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {loans.filter(l => ['approved', 'completed'].includes(l.status)).slice(0, 5).map((l: any) => {
-                       const p = l.amt > 0 ? ((l.total_paid || 0) / l.amt) * 100 : 0;
-                       return (
-                        <tr key={l.id} style={{ borderBottom: '1px solid #f8fafc' }}>
-                          <td style={{ padding: '14px 12px' }}>
-                            <div style={{ fontWeight: 800, fontSize: 13 }}>{l.name}</div>
-                            <div style={{ fontSize: 10, color: '#64748b' }}>{l.id}</div>
+                    {recentRows.map((l: any) => {
+                      const refId = String(l.id || '—');
+                      const isCopied = copiedId === refId;
+                      return (
+                        <tr key={refId} style={{ height: 56 }}>
+                          <td>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyRef(refId)}
+                              title="Click to copy reference"
+                              className="inline-flex items-center gap-1.5 border-0 bg-transparent p-0 cursor-pointer text-[12px]"
+                              style={{
+                                fontFamily: 'var(--font-mono)',
+                                color: 'var(--ink-700)',
+                              }}
+                            >
+                              <span>{refId}</span>
+                              {isCopied ? (
+                                <Check size={12} style={{ color: 'var(--success)' }} />
+                              ) : (
+                                <Copy size={12} style={{ color: 'var(--ink-400)' }} />
+                              )}
+                            </button>
                           </td>
-                          <td style={{ padding: '14px 12px' }}>
-                            <div style={{ fontWeight: 900, fontSize: 13, color: 'var(--teal)' }}>₹{l.amt.toLocaleString()}</div>
+                          <td>
+                            <div className="font-semibold text-[13.5px]" style={{ color: 'var(--ink-900)' }}>
+                              {l.name || 'Member'}
+                            </div>
+                            {l.branch && (
+                              <div className="text-[11.5px]" style={{ color: 'var(--ink-500)' }}>
+                                {l.branch}
+                              </div>
+                            )}
                           </td>
-                           <td style={{ padding: '14px 12px' }}>
-                             <div style={{ width: 100 }}>
-                                <div style={{ height: 5, background: '#f1f5f9', borderRadius: 10, overflow: 'hidden' }}>
-                                   <div style={{ width: `${p}%`, height: '100%', background: 'linear-gradient(90deg, var(--teal), #00c9a7)', borderRadius: 10 }} />
-                                </div>
-                                <div style={{ fontSize: 9, fontWeight: 800, marginTop: 5, color: '#64748b' }}>{Math.round(p)}% Paid</div>
-                             </div>
-                           </td>
-                          <td style={{ padding: '14px 12px' }}>
-                            <span style={{ fontSize: 10, fontWeight: 900, padding: '4px 10px', borderRadius: 20, background: l.status === 'completed' ? '#f0fdf4' : '#fff7ed', color: l.status === 'completed' ? '#10b981' : '#f59e0b' }}>
-                               {l.status.toUpperCase()}
+                          <td>
+                            <span className="zk-pill zk-pill-brand">
+                              {l.purpose ? String(l.purpose).slice(0, 22) : 'Welfare Loan'}
                             </span>
                           </td>
+                          <td className="text-[12.5px] whitespace-nowrap" style={{ color: 'var(--ink-500)' }}>
+                            {formatDateIN(l.submittedDate || l.created_at)}
+                          </td>
+                          <td
+                            className="text-right font-semibold tabular-nums whitespace-nowrap"
+                            style={{
+                              color:
+                                l.status === 'completed'
+                                  ? 'var(--success)'
+                                  : 'var(--ink-900)',
+                            }}
+                          >
+                            {formatINR(l.amt || 0)}
+                          </td>
+                          <td>
+                            <StatusPill status={l.status || 'pending'} />
+                          </td>
                         </tr>
-                       )
+                      );
                     })}
                   </tbody>
-               </table>
-            </div>
+                </table>
+              </div>
 
-            <div className="mobile-card-list">
-              {loans.filter(l => ['approved', 'completed'].includes(l.status)).slice(0, 5).map((l: any) => {
-                 const p = l.amt > 0 ? ((l.total_paid || 0) / l.amt) * 100 : 0;
-                 return (
-                  <div key={l.id} className="glass-card" style={{ padding: 18, borderRadius: 20, border: '1.5px solid #f1f5f9' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}>
+              <div className="mobile-card-list">
+                {recentRows.map((l: any) => (
+                  <div
+                    key={l.id}
+                    className="p-3.5 rounded-[12px]"
+                    style={{
+                      background: 'var(--surface-muted)',
+                      border: '1px solid var(--border)',
+                    }}
+                  >
+                    <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div style={{ fontWeight: 950, fontSize: 15, color: '#0f172a' }}>{l.name}</div>
-                        <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 700 }}>ID: {l.id}</div>
-                      </div>
-                      <div style={{ fontSize: 10, fontWeight: 950, padding: '4px 10px', borderRadius: 20, background: l.status === 'completed' ? '#f0fdf4' : '#fff7ed', color: l.status === 'completed' ? '#10b981' : '#f59e0b' }}>
-                        {l.status.toUpperCase()}
-                      </div>
-                    </div>
-                    <div style={{ marginBottom: 10 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, fontWeight: 900, marginBottom: 6 }}>
-                        <span style={{ color: 'var(--teal)' }}>₹{l.amt.toLocaleString()}</span>
-                        <span style={{ color: '#64748b' }}>{Math.round(p)}% Paid</span>
-                      </div>
-                      <div style={{ height: 6, background: '#f1f5f9', borderRadius: 10, overflow: 'hidden' }}>
-                        <div style={{ width: `${p}%`, height: '100%', background: 'linear-gradient(90deg, var(--teal), #00c9a7)', borderRadius: 10 }} />
-                      </div>
-                    </div>
-                  </div>
-                 );
-              })}
-            </div>
-          </div>
-          
-          {/* 3. Catalog & Inventory Snapshot */}
-          <div className="card" style={{ padding: 24, borderRadius: 24 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-              <h3 style={{ fontSize: 16, fontWeight: 900, color: '#0f172a', margin: 0 }}>📦 Catalog & Inventory Pulse</h3>
-              <button className="bsm s" onClick={() => navigate(`${prefix}/inventory`)}>Manage Catalog →</button>
-            </div>
-            <div className="dash-inv-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
-              {products.slice(0, 6).map((p: any, i: number) => (
-                <div key={i} className="glass-card" style={{ padding: '14px', borderRadius: 18, border: '1.5px solid #f1f5f9', background: '#fff', textAlign: 'center' }}>
-                   <div style={{ width: 44, height: 44, borderRadius: 12, background: '#f8fafc', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, margin: '0 auto 10px' }}>
-                      {p.photo ? <img src={p.photo} style={{ width: '100%', height: '100%', borderRadius: 12 }} /> : '📦'}
-                   </div>
-                   <div style={{ fontSize: 12, fontWeight: 950, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</div>
-                   <div style={{ fontSize: 14, fontWeight: 1000, color: 'var(--teal)', marginTop: 4 }}>{p.available_quantity}</div>
-                   <div style={{ fontSize: 9, fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase' }}>Available</div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-        </div>
-
-        {/* ─── RIGHT COLUMN: AUDIT & LOGISTICS ─── */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-          
-          {/* Active Missions Tracking */}
-          <div className="card" style={{ padding: 24, borderRadius: 24, background: 'linear-gradient(to bottom, #fff, #f8fafc)' }}>
-             <h3 style={{ fontSize: 15, fontWeight: 900, color: '#0f172a', marginBottom: 20 }}>🎯 Active Missions</h3>
-             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-               {missions.filter(m => m.stat === 'Active').slice(0, 4).map((m: any, i: number) => {
-                  const perc = m.goal > 0 ? (m.received / m.goal) * 100 : 0;
-                  return (
-                    <div key={i} className="glass-card" style={{ background: '#fff', border: '1.5px solid #f1f5f9', borderRadius: 20, padding: '18px', boxShadow: '0 4px 15px rgba(0,0,0,0.02)' }}>
-                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                             <div className="pulse-dot"></div>
-                             <div style={{ fontSize: 14, fontWeight: 950, color: '#0f172a' }}>{m.title}</div>
-                          </div>
-                          <div style={{ fontSize: 9, fontWeight: 950, color: '#6366f1', background: 'rgba(99,102,241,0.08)', padding: '3px 8px', borderRadius: 8 }}>LIVE</div>
-                       </div>
-                        <div style={{ height: 5, background: '#f1f5f9', borderRadius: 10, overflow: 'hidden' }}>
-                           <div style={{ width: `${perc}%`, height: '100%', background: 'linear-gradient(90deg, #6366f1, #a855f7)', borderRadius: 10 }} />
+                        <div className="font-semibold text-[14px]" style={{ color: 'var(--ink-900)' }}>
+                          {l.name}
                         </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 10 }}>
-                           <div style={{ fontSize: 12, fontWeight: 1000, color: '#1e293b' }}>{fmt(m.received)}</div>
-                           <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 700 }}>{Math.round(perc)}% Complete</div>
+                        <div
+                          className="text-[11.5px]"
+                          style={{ fontFamily: 'var(--font-mono)', color: 'var(--ink-500)' }}
+                        >
+                          {l.id}
                         </div>
+                      </div>
+                      <StatusPill status={l.status || 'pending'} />
                     </div>
-                  )
-               })}
-             </div>
-          </div>
-
-          {/* Logistics Overview */}
-          <div className="card" style={{ padding: 24, borderRadius: 24 }}>
-             <h3 style={{ fontSize: 15, fontWeight: 900, color: '#0f172a', marginBottom: 20 }}>🛡️ Logistics Summary</h3>
-             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {[
-                  { lbl: 'Total Kits', val: kits.length, ic: '💼' },
-                  { lbl: 'Total Units', val: units.length, ic: '🏷️' },
-                  { lbl: 'Checked-out', val: checkedOutUnits, ic: '📤' },
-                  { lbl: 'Available', val: units.length - checkedOutUnits, ic: '📥' },
-                ].map((l, i) => (
-                  <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: i % 2 === 0 ? '#f8fafc' : '#fff', borderRadius: 12 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, fontWeight: 700, color: '#334155' }}>
-                      <span>{l.ic}</span> {l.lbl}
+                    <div className="mt-2.5 flex items-center justify-between text-[13px]">
+                      <span style={{ color: 'var(--ink-500)' }}>
+                        {formatDateIN(l.submittedDate || l.created_at)}
+                      </span>
+                      <span className="font-bold tabular-nums" style={{ color: 'var(--ink-900)' }}>
+                        {formatINR(l.amt || 0)}
+                      </span>
                     </div>
-                    <div style={{ fontSize: 18, fontWeight: 900, color: 'var(--teal)' }}>{l.val}</div>
                   </div>
                 ))}
               </div>
-           </div>
+            </>
+          )}
+        </section>
 
-        </div>
+        {/* Pending Approvals List */}
+        <section className="xl:col-span-4 zk-card flex flex-col justify-between">
+          <div>
+            <div className="card-hd">
+              <h3 className="card-title m-0">Pending Approvals</h3>
+              <button
+                type="button"
+                onClick={() => navigate(`${prefix}/loans`)}
+                className="border-0 bg-transparent text-[12.5px] font-semibold cursor-pointer p-0"
+                style={{ color: 'var(--brand-700)' }}
+              >
+                View all ({pendingLoansList.length})
+              </button>
+            </div>
+
+            {pendingLoansList.length === 0 ? (
+              <EmptyState
+                icon={ClipboardCheck}
+                title="All caught up"
+                description="There are no pending loan applications awaiting review."
+              />
+            ) : (
+              <div className="space-y-2.5">
+                {pendingLoansList.slice(0, 5).map((item: any) => {
+                  const age = formatRelativeAge(item.submittedDate || item.created_at);
+                  const initials = String(item.name || 'M')
+                    .split(' ')
+                    .map((n: string) => n[0])
+                    .join('')
+                    .slice(0, 2)
+                    .toUpperCase();
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-3 p-3 rounded-[12px] transition-colors"
+                      style={{
+                        background: 'var(--surface-muted)',
+                        border: '1px solid var(--divider)',
+                      }}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className="w-9 h-9 rounded-full flex items-center justify-center text-[12px] font-bold shrink-0"
+                          style={{ background: 'var(--brand-100)', color: 'var(--brand-800)' }}
+                        >
+                          {initials}
+                        </div>
+                        <div className="min-w-0">
+                          <div
+                            className="text-[13.5px] font-semibold truncate"
+                            style={{ color: 'var(--ink-900)' }}
+                          >
+                            {item.name}
+                          </div>
+                          <div className="flex items-center gap-2 text-[11.5px] mt-0.5">
+                            <span
+                              className="font-semibold tabular-nums"
+                              style={{ color: 'var(--ink-700)' }}
+                            >
+                              {formatINR(item.amt || 0)}
+                            </span>
+                            <span
+                              className="inline-flex items-center gap-1"
+                              style={{
+                                color: age.isOver24h ? 'var(--warning)' : 'var(--ink-400)',
+                                fontWeight: age.isOver24h ? 600 : 500,
+                              }}
+                            >
+                              <Clock size={11} />
+                              {age.label}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`${prefix}/loans`)}
+                        className="zk-btn zk-btn-secondary zk-btn-sm shrink-0"
+                        style={{ height: 32, padding: '0 10px', fontSize: 12 }}
+                      >
+                        Review
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </section>
       </div>
-    </div>
-  );
-}
 
-function AdminDashboard({ loans, users, products, units, profile, navigate }: any) {
-  const branch = profile?.branch || '';
-  const prefix = '/admin/dashboard';
-
-  // Scope to this admin's branch only
-  const branchLoans = (loans || []).filter((l: any) =>
-    !branch || l.branch === branch || !l.branch
-  );
-  const branchMembers = (users || []).filter((u: any) =>
-    u.role === 'member' && (!branch || u.branch === branch)
-  );
-
-  const pendingLoans    = branchLoans.filter((l: any) => l.status === 'pending').length;
-  const approvedLoans   = branchLoans.filter((l: any) => l.status === 'approved').length;
-  const completedLoans  = branchLoans.filter((l: any) => l.status === 'completed').length;
-  const totalDisbursed  = branchLoans.filter((l: any) => ['approved','completed'].includes(l.status)).reduce((s: number, l: any) => s + (l.amt || 0), 0);
-  const totalCollected  = branchLoans.reduce((s: number, l: any) => s + (l.total_paid || 0), 0);
-  const recoveryRate    = totalDisbursed > 0 ? (totalCollected / totalDisbursed) * 100 : 0;
-  const activeMembers   = branchMembers.filter((u: any) => u.active).length;
-  const lowStock        = (products || []).filter((p: any) => p.available_quantity < 5).length;
-
-  const fmt = (n: number) => `₹${(n / 1000).toFixed(1)}k`;
-
-  return (
-    <div className="dashboard-root" style={{ animation: 'fadeIn 0.5s ease' }}>
-
-      {/* Header */}
-      <div style={{
-        background: 'linear-gradient(135deg, var(--teal) 0%, var(--teal2) 100%)',
-        padding: '30px 40px', borderRadius: 24, marginBottom: 30, color: '#fff',
-        position: 'relative', overflow: 'hidden', boxShadow: '0 20px 50px rgba(13,115,119,0.15)'
-      }}>
-        <div style={{ position: 'relative', zIndex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <h1 style={{ fontSize: 26, fontWeight: 900, margin: 0 }}>Admin Dashboard</h1>
-            <div style={{ background: 'rgba(255,255,255,0.15)', padding: '4px 12px', borderRadius: 20, fontSize: 11, fontWeight: 900 }}>
-              UNIT: {branch || 'All Units'}
-            </div>
-          </div>
-          <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.8)', marginTop: 6 }}>
-            {profile?.admin_title ? `${profile.admin_title} · ` : ''}Welcome back, {profile?.name}
-          </p>
-        </div>
-        <div style={{ position: 'absolute', top: -100, right: -100, width: 300, height: 300, background: 'rgba(255,255,255,0.03)', borderRadius: '50%' }} />
-      </div>
-
-      {/* Stats Grid */}
-      <div className="dash-stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 20, marginBottom: 30 }}>
-        {[
-          { l: 'Pending Review',   v: pendingLoans,              sub: 'Awaiting action',        ic: '⏳', cl: '#f59e0b' },
-          { l: 'Active Members',   v: activeMembers,             sub: `of ${branchMembers.length} total`, ic: '👥', cl: 'var(--teal)' },
-          { l: 'Total Disbursed',  v: fmt(totalDisbursed),       sub: `${approvedLoans + completedLoans} loans`,    ic: '💰', cl: '#6366f1' },
-          { l: 'Recovery Rate',    v: `${recoveryRate.toFixed(1)}%`, sub: `${fmt(totalCollected)} collected`, ic: '📈', cl: '#10b981' },
-        ].map((s, i) => (
-          <div key={i} className="card-hover" style={{ background: '#fff', padding: '24px', borderRadius: 20, border: '1.5px solid #f1f5f9' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <div style={{ width: 40, height: 40, borderRadius: 12, background: s.cl + '18', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20 }}>{s.ic}</div>
-              <div style={{ fontSize: 10, fontWeight: 900, color: '#94a3b8', textTransform: 'uppercase' as const }}>{s.l}</div>
-            </div>
-            <div style={{ fontSize: 28, fontWeight: 900, color: '#0f172a', marginTop: 16 }}>{s.v}</div>
-            <div style={{ fontSize: 11, color: '#64748b', fontWeight: 700, marginTop: 4 }}>{s.sub}</div>
-          </div>
-        ))}
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 24 }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-
-          {/* Loan Pipeline */}
-          <div className="card" style={{ padding: 24, borderRadius: 24 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-              <h3 style={{ fontSize: 16, fontWeight: 900, color: '#0f172a', margin: 0 }}>📝 Loan Pipeline — {branch || 'My Unit'}</h3>
-              <button className="bsm s" onClick={() => navigate(`${prefix}/loans`)}>Review All →</button>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12, marginBottom: 20 }}>
-              {[
-                { lbl: 'Pending Review', n: pendingLoans, cl: '#f59e0b', bg: '#fffbeb', bcl: '#fbbf24' },
-                { lbl: 'Approved',       n: approvedLoans, cl: '#10b981', bg: '#f0fdf4', bcl: '#34d399' },
-                { lbl: 'Completed',      n: completedLoans, cl: '#6366f1', bg: '#f5f3ff', bcl: '#818cf8' },
-              ].map((x, i) => (
-                <div key={i} style={{ padding: '16px 12px', borderRadius: 16, background: x.bg, borderLeft: `4px solid ${x.bcl}`, textAlign: 'center' }}>
-                  <div style={{ fontSize: 22, fontWeight: 950, color: x.cl }}>{x.n}</div>
-                  <div style={{ fontSize: 9, fontWeight: 800, color: x.cl, textTransform: 'uppercase' as const, marginTop: 4 }}>{x.lbl}</div>
-                </div>
-              ))}
-            </div>
-            <div className="tbl-wrap mobile-table-hide">
-              <table style={{ width: '100%' }}>
-                <thead>
-                  <tr style={{ borderBottom: '1.5px solid #f1f5f9' }}>
-                    <th style={{ textAlign: 'left', padding: '12px', fontSize: 11, color: '#94a3b8' }}>APPLICANT</th>
-                    <th style={{ textAlign: 'left', padding: '12px', fontSize: 11, color: '#94a3b8' }}>AMOUNT</th>
-                    <th style={{ textAlign: 'left', padding: '12px', fontSize: 11, color: '#94a3b8' }}>STATUS</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {branchLoans.filter((l: any) => l.status === 'pending').slice(0, 5).map((l: any) => (
-                    <tr key={l.id} style={{ borderBottom: '1px solid #f8fafc' }}>
-                      <td style={{ padding: '14px 12px' }}>
-                        <div style={{ fontWeight: 800, fontSize: 13 }}>{l.name}</div>
-                        <div style={{ fontSize: 10, color: '#64748b' }}>{l.id}</div>
-                      </td>
-                      <td style={{ padding: '14px 12px', fontWeight: 900, color: 'var(--teal)' }}>₹{(l.amt || 0).toLocaleString()}</td>
-                      <td style={{ padding: '14px 12px' }}>
-                        <span style={{ fontSize: 10, fontWeight: 900, padding: '3px 10px', borderRadius: 20, background: '#fffbeb', color: '#f59e0b' }}>PENDING</span>
-                      </td>
-                    </tr>
-                  ))}
-                  {branchLoans.filter((l: any) => l.status === 'pending').length === 0 && (
-                    <tr><td colSpan={3} style={{ padding: 20, textAlign: 'center', color: '#94a3b8', fontSize: 12 }}>No pending applications. ✅</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Members Overview */}
-          <div className="card" style={{ padding: 24, borderRadius: 24 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <h3 style={{ fontSize: 16, fontWeight: 900, color: '#0f172a', margin: 0 }}>👥 Members — {branch || 'My Unit'}</h3>
-              <button className="bsm s" onClick={() => navigate(`${prefix}/members`)}>Manage →</button>
-            </div>
-            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' as const }}>
-              {[
-                { lbl: 'Total Members', n: branchMembers.length, cl: '#0f172a' },
-                { lbl: 'Active',        n: activeMembers, cl: '#10b981' },
-                { lbl: 'Inactive',      n: branchMembers.length - activeMembers, cl: '#ef4444' },
-              ].map((x, i) => (
-                <div key={i} style={{ flex: 1, minWidth: 100, padding: '16px', background: '#f8fafc', borderRadius: 16, textAlign: 'center' }}>
-                  <div style={{ fontSize: 24, fontWeight: 900, color: x.cl }}>{x.n}</div>
-                  <div style={{ fontSize: 10, fontWeight: 800, color: '#64748b', marginTop: 4 }}>{x.lbl}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-
+      {/* Row 5: Right-rail / Operational Widgets (only rendered from real data) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-5">
+        <div className="xl:col-span-4">
+          <EfficiencyGauge
+            title="Collection Efficiency"
+            percentage={collectionRate}
+            targetLabel={`${formatINR(totalCollected)} of ${formatINR(totalDisbursed)} recovered`}
+            actionLabel="Repayments Portal"
+            onAction={() => navigate(`${prefix}/repayments`)}
+          />
         </div>
 
-        {/* Right column */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-
-          {/* Quick Actions */}
-          <div className="card" style={{ padding: 24, borderRadius: 24 }}>
-            <h3 style={{ fontSize: 15, fontWeight: 900, color: '#0f172a', marginBottom: 16 }}>⚡ Quick Actions</h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {[
-                { lbl: 'Review Loan Applications', path: `${prefix}/loans`,       emoji: '📝' },
-                { lbl: 'Repayment Portal',          path: `${prefix}/repayments`, emoji: '💳' },
-                { lbl: 'Manage Members',            path: `${prefix}/members`,    emoji: '👥' },
-                { lbl: 'Reports & Export',          path: `${prefix}/reports`,    emoji: '📊' },
-              ].map((a, i) => (
-                <button key={i} onClick={() => navigate(a.path)} style={{
-                  display: 'flex', alignItems: 'center', gap: 12,
-                  padding: '12px 14px', borderRadius: 14, border: '1.5px solid #e2e8f0',
-                  background: '#fff', cursor: 'pointer', textAlign: 'left' as const,
-                  fontWeight: 700, fontSize: 13, color: '#1e293b', transition: 'all 0.2s'
-                }}>
-                  <span style={{ fontSize: 18 }}>{a.emoji}</span>
-                  {a.lbl}
-                </button>
-              ))}
-            </div>
+        {hasWeekdayData && (
+          <div className="xl:col-span-4">
+            <WeekdayBarChart
+              title="Busiest Activity Day"
+              subtitle="Loan & donation volume by weekday"
+              data={weekdayData}
+            />
           </div>
+        )}
 
-          {/* Inventory snapshot */}
-          <div className="card" style={{ padding: 24, borderRadius: 24 }}>
-            <h3 style={{ fontSize: 15, fontWeight: 900, color: '#0f172a', marginBottom: 16 }}>📦 Inventory Snapshot</h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <section className={`${hasWeekdayData ? 'xl:col-span-4' : 'xl:col-span-8'} zk-card flex flex-col justify-between`}>
+          <div>
+            <div className="card-hd">
+              <h3 className="card-title m-0">Inventory &amp; Logistics</h3>
+              <button
+                type="button"
+                onClick={() => navigate(`${prefix}/inventory`)}
+                className="border-0 bg-transparent text-[12.5px] font-semibold cursor-pointer p-0"
+                style={{ color: 'var(--brand-700)' }}
+              >
+                Manage →
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
               {[
-                { lbl: 'Total Products',     val: (products || []).length,      ic: '📦' },
-                { lbl: 'Low Stock Alerts',   val: lowStock,                     ic: '⚠️' },
-                { lbl: 'Checked-out Units',  val: (units || []).filter((u: any) => u.status === 'Checked-out').length, ic: '📤' },
-              ].map((l, i) => (
-                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: i % 2 === 0 ? '#f8fafc' : '#fff', borderRadius: 12 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, fontWeight: 700, color: '#334155' }}>
-                    <span>{l.ic}</span> {l.lbl}
+                { label: 'Catalog Items', value: formatCount(products.length), icon: Boxes, warn: false },
+                { label: 'Low Stock', value: formatCount(lowStockCount), icon: PackageCheck, warn: lowStockCount > 0 },
+                { label: 'Checked Out', value: formatCount(checkedOutUnits), icon: Share2, warn: false },
+                { label: 'Total Kits', value: formatCount(kits.length), icon: Landmark, warn: false },
+              ].map((stat) => {
+                const Icon = stat.icon;
+                return (
+                  <div
+                    key={stat.label}
+                    className="p-3 rounded-[12px] flex items-center justify-between gap-2"
+                    style={{ background: 'var(--surface-muted)', border: '1px solid var(--divider)' }}
+                  >
+                    <div>
+                      <div className="text-[11.5px] font-medium" style={{ color: 'var(--ink-500)' }}>
+                        {stat.label}
+                      </div>
+                      <div
+                        className="text-[20px] font-bold tabular-nums mt-0.5"
+                        style={{ color: stat.warn ? 'var(--danger)' : 'var(--ink-900)' }}
+                      >
+                        {stat.value}
+                      </div>
+                    </div>
+                    <span
+                      className="w-8 h-8 rounded-[9px] flex items-center justify-center shrink-0"
+                      style={{
+                        background: stat.warn ? 'var(--danger-bg)' : 'var(--brand-100)',
+                        color: stat.warn ? 'var(--danger)' : 'var(--brand-700)',
+                      }}
+                    >
+                      <Icon size={15} />
+                    </span>
                   </div>
-                  <div style={{ fontSize: 18, fontWeight: 900, color: l.lbl.includes('Low') && l.val > 0 ? '#ef4444' : 'var(--teal)' }}>{l.val}</div>
-                </div>
-              ))}
+                );
+              })}
             </div>
-            <button className="bsm s" style={{ marginTop: 16, width: '100%' }} onClick={() => navigate(`${prefix}/inventory`)}>Manage Inventory →</button>
           </div>
-
-        </div>
+        </section>
       </div>
     </div>
   );
 }
+
 function MemberDashboard({ profile, navigate }: any) {
   const [stats, setStats] = useState({
     filed: 0,
     pending: 0,
     dueWeek: 0,
-    itemsHeld: 0
+    itemsHeld: 0,
   });
   const [recentActivities, setRecentActivities] = useState<any[]>([]);
   const [overdueAlert, setOverdueAlert] = useState(0);
@@ -528,13 +802,11 @@ function MemberDashboard({ profile, navigate }: any) {
         setLoading(true);
         const memberId = profile.db_id || profile.id;
 
-        // 1. Filed count
         const { count: filedCount } = await supabase
           .from('loans')
           .select('*', { count: 'exact', head: true })
           .eq('submitted_by_member_id', memberId);
 
-        // 2. Pending my action
         const { count: inboxCount } = await supabase
           .from('loan_requests')
           .select('*', { count: 'exact', head: true })
@@ -547,7 +819,6 @@ function MemberDashboard({ profile, navigate }: any) {
           .eq('submitted_by_member_id', memberId)
           .in('workflow_status', ['PENDING_COORDINATOR_REVIEW', 'PENDING_APPROVAL_PANEL']);
 
-        // 3. Repayments due this week
         const { data: installments } = await supabase
           .from('repayment_installments')
           .select('*, loans!inner(*)')
@@ -574,7 +845,6 @@ function MemberDashboard({ profile, navigate }: any) {
           });
         }
 
-        // 4. Items held
         const { count: itemsCount } = await supabase
           .from('inventory_checkouts')
           .select('*', { count: 'exact', head: true })
@@ -585,11 +855,10 @@ function MemberDashboard({ profile, navigate }: any) {
           filed: filedCount || 0,
           pending: (inboxCount || 0) + (pendingLoans || 0),
           dueWeek: dueWeekCount,
-          itemsHeld: itemsCount || 0
+          itemsHeld: itemsCount || 0,
         });
         setOverdueAlert(overdueCount);
 
-        // Recent activity feed
         const { data: auditLogs } = await supabase
           .from('loan_audit_log')
           .select('*, loans!inner(*)')
@@ -615,128 +884,149 @@ function MemberDashboard({ profile, navigate }: any) {
   };
 
   if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '80vh', color: 'var(--teal)' }}>
-        <div className="spinner">Loading Dashboard...</div>
-      </div>
-    );
+    return <DashboardSkeleton />;
   }
 
   return (
-    <div style={{ animation: 'fadeIn 0.5s ease', display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      
-      {/* Overdue alert banner */}
+    <div className="space-y-5">
       {overdueAlert > 0 && (
-        <div style={{
-          background: '#fef2f2',
-          border: '1.5px solid #fecaca',
-          padding: '16px 20px',
-          borderRadius: '16px',
-          color: '#991b1b',
-          fontWeight: 800,
-          fontSize: '14px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '12px'
-        }}>
-          <span>⚠️ You have {overdueAlert} repayment installment(s) currently overdue.</span>
-          <button onClick={() => navigate('/member/dashboard/repayments')} className="bsm r" style={{ padding: '8px 16px', fontSize: '12px' }}>
+        <div className="notice-banner danger">
+          <span className="text-[13.5px] font-semibold">
+            You have {overdueAlert} repayment installment(s) currently overdue.
+          </span>
+          <button
+            type="button"
+            onClick={() => navigate('/member/dashboard/repayments')}
+            className="zk-btn zk-btn-destructive zk-btn-sm"
+          >
             Follow Up Now
           </button>
         </div>
       )}
 
-      {/* Profile Welcome Header */}
-      <div style={{
-        background: 'linear-gradient(135deg, var(--teal) 0%, var(--teal2) 100%)',
-        padding: '30px',
-        borderRadius: '24px',
-        color: '#fff',
-        boxShadow: '0 10px 30px rgba(13,115,119,0.15)',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '20px'
-      }}>
-        <div>
-          <span style={{ background: 'rgba(255,255,255,0.2)', padding: '4px 12px', borderRadius: '20px', fontSize: '11px', fontWeight: 900, textTransform: 'uppercase' }}>
-            Member Workspace
-          </span>
-          <h1 style={{ fontSize: '28px', fontWeight: 900, margin: '8px 0 0 0' }}>Welcome, {profile?.name}</h1>
-          <p style={{ margin: '4px 0 0 0', opacity: 0.8, fontSize: '13px' }}>
-            Helper Code: <b>{profile?.member_unique_code || 'MBR-N/A'}</b> | Unit: {profile?.branch || 'Poyanad Central'}
-          </p>
+      <PageHeader
+        title={`Welcome, ${profile?.name || 'Member'}`}
+        subtitle={`Helper Code: ${profile?.member_unique_code || 'MBR-N/A'} · Unit: ${profile?.branch || 'Central'}`}
+        actions={
+          <button type="button" onClick={handleCopyLink} className="zk-btn zk-btn-primary zk-btn-sm">
+            {copySuccess ? <Check size={14} /> : <Copy size={14} />}
+            <span>{copySuccess ? 'Link Copied' : 'Copy Share Link'}</span>
+          </button>
+        }
+      />
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+        <StatCard
+          label="Loans I Filed"
+          value={formatCount(stats.filed)}
+          numericValue={stats.filed}
+          formatAnimated={(n) => formatCount(n)}
+          icon={FileText}
+          comparisonText="Total submitted"
+          onClick={() => navigate('/member/dashboard/filed-loans')}
+        />
+        <StatCard
+          label="Pending My Action"
+          value={formatCount(stats.pending)}
+          numericValue={stats.pending}
+          formatAnimated={(n) => formatCount(n)}
+          icon={Clock}
+          comparisonText="Inbox & review queue"
+          onClick={() => navigate('/member/dashboard/inbox')}
+        />
+        <StatCard
+          label="Due This Week"
+          value={formatCount(stats.dueWeek)}
+          numericValue={stats.dueWeek}
+          formatAnimated={(n) => formatCount(n)}
+          icon={CircleDollarSign}
+          comparisonText="Upcoming installments"
+          onClick={() => navigate('/member/dashboard/repayments')}
+        />
+        <StatCard
+          label="Inventory Held"
+          value={formatCount(stats.itemsHeld)}
+          numericValue={stats.itemsHeld}
+          formatAnimated={(n) => formatCount(n)}
+          icon={Boxes}
+          comparisonText="Active checkouts"
+          onClick={() => navigate('/member/dashboard/inventory')}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {[
+          { title: 'Requests Inbox', desc: 'Review public form submissions', path: '/member/dashboard/inbox', icon: Inbox },
+          { title: 'Loans I Filed', desc: 'Track application progress', path: '/member/dashboard/filed-loans', icon: FileText },
+          { title: 'New Application', desc: 'File on behalf of borrower', path: '/member/dashboard/apply', icon: Plus },
+          { title: 'Repayments', desc: 'Record installments & EMI proof', path: '/member/dashboard/repayments', icon: CircleDollarSign },
+        ].map((tile) => {
+          const Icon = tile.icon;
+          return (
+            <button
+              key={tile.path}
+              type="button"
+              onClick={() => navigate(tile.path)}
+              className="zk-card zk-card-lift text-left flex items-center gap-3.5 cursor-pointer"
+            >
+              <span
+                className="w-10 h-10 rounded-[12px] flex items-center justify-center shrink-0"
+                style={{ background: 'var(--brand-100)', color: 'var(--brand-700)' }}
+              >
+                <Icon size={18} />
+              </span>
+              <div className="min-w-0">
+                <div className="font-semibold text-[14px]" style={{ color: 'var(--ink-900)' }}>
+                  {tile.title}
+                </div>
+                <div className="text-[12px] truncate" style={{ color: 'var(--ink-500)' }}>
+                  {tile.desc}
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      <section className="zk-card">
+        <div className="card-hd">
+          <h3 className="card-title m-0">Helper Activity Log</h3>
         </div>
-        <button onClick={handleCopyLink} className="bsm s" style={{ background: '#fff', color: 'var(--teal)', fontWeight: 900, display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 24px', borderRadius: '14px', border: 'none', cursor: 'pointer', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
-          {copySuccess ? 'Copied Link!' : 'Copy Share Link'}
-        </button>
-      </div>
-
-      {/* 4 Stat Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px' }}>
-        {[
-          { label: 'Loans I Filed', val: stats.filed, icon: '📄', color: 'rgba(13, 115, 119, 0.1)', tColor: 'var(--teal)' },
-          { label: 'Pending My Action', val: stats.pending, icon: '⏳', color: 'rgba(245, 158, 11, 0.1)', tColor: '#f59e0b' },
-          { label: 'Due This Week', val: stats.dueWeek, icon: '📅', color: 'rgba(99, 102, 241, 0.1)', tColor: '#6366f1' },
-          { label: 'Inventory Items Held', val: stats.itemsHeld, icon: '📦', color: 'rgba(16, 185, 129, 0.1)', tColor: '#10b981' }
-        ].map((s, idx) => (
-          <div key={idx} className="card" style={{ background: '#fff', padding: '24px', borderRadius: '20px', border: '1.5px solid #f1f5f9' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '12px', fontWeight: 900, color: '#94a3b8', textTransform: 'uppercase' }}>{s.label}</span>
-              <div style={{ width: '36px', height: '36px', borderRadius: '8px', background: s.color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>{s.icon}</div>
-            </div>
-            <div style={{ fontSize: '32px', fontWeight: 950, color: '#0f172a', marginTop: '12px' }}>{s.val}</div>
-          </div>
-        ))}
-      </div>
-
-      {/* Quick Action Tiles */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px' }}>
-        {[
-          { title: 'Requests Inbox', desc: 'Review submissions from public form', path: '/member/dashboard/inbox', emoji: '📥' },
-          { title: 'Loans I Filed', desc: 'Track progress of applications', path: '/member/dashboard/filed-loans', emoji: '📄' },
-          { title: 'New Application', desc: 'File request on behalf of borrower', path: '/member/dashboard/apply', emoji: '📝' },
-          { title: 'Repayments', desc: 'Record installments and EMI proof', path: '/member/dashboard/repayments', emoji: '📊' }
-        ].map((t, idx) => (
-          <div key={idx} onClick={() => navigate(t.path)} className="card card-hover" style={{ background: '#fff', padding: '20px', borderRadius: '20px', border: '1.5px solid #f1f5f9', cursor: 'pointer', display: 'flex', gap: '16px', alignItems: 'center' }}>
-            <span style={{ fontSize: '28px' }}>{t.emoji}</span>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '14.5px', fontWeight: 900, color: '#0f172a' }}>{t.title}</h3>
-              <p style={{ margin: '4px 0 0 0', fontSize: '11px', color: '#94a3b8', lineHeight: 1.3 }}>{t.desc}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Recent Activity Feed */}
-      <div className="card" style={{ padding: '24px', borderRadius: '24px', background: '#fff', border: '1.5px solid #f1f5f9' }}>
-        <h3 style={{ margin: '0 0 20px 0', fontSize: '18px', fontWeight: 900 }}>📋 Helper Activity Log</h3>
         {recentActivities.length === 0 ? (
-          <div style={{ padding: '40px 20px', textAlign: 'center', color: '#94a3b8' }}>
-            No recent activity logged.
-          </div>
+          <EmptyState
+            icon={Clock}
+            title="No recent activity"
+            description="Loan actions and repayment milestones you participate in will appear here."
+          />
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div className="space-y-2.5">
             {recentActivities.map((act) => (
-              <div key={act.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', background: '#f8fafc', borderRadius: '12px', borderLeft: '4px solid var(--teal)', flexWrap: 'wrap', gap: '8px' }}>
+              <div
+                key={act.id}
+                className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-[12px]"
+                style={{
+                  background: 'var(--surface-muted)',
+                  borderLeft: '3px solid var(--brand-700)',
+                }}
+              >
                 <div>
-                  <div style={{ fontWeight: 800, fontSize: '13.5px', color: '#1e293b' }}>
-                    {act.action.replace(/_/g, ' ')} — {act.loans?.requester_name || act.loans?.name}
+                  <div className="font-semibold text-[13.5px]" style={{ color: 'var(--ink-900)' }}>
+                    {String(act.action || '').replace(/_/g, ' ')} — {act.loans?.requester_name || act.loans?.name}
                   </div>
-                  <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>{act.notes}</div>
+                  {act.notes && (
+                    <div className="text-[12px] mt-0.5" style={{ color: 'var(--ink-500)' }}>
+                      {act.notes}
+                    </div>
+                  )}
                 </div>
-                <div style={{ fontSize: '11px', color: '#94a3b8' }}>
-                  {new Date(act.performed_at).toLocaleDateString()}
-                </div>
+                <span className="text-[12px]" style={{ color: 'var(--ink-400)' }}>
+                  {formatDateIN(act.performed_at)}
+                </span>
               </div>
             ))}
           </div>
         )}
-      </div>
-
+      </section>
     </div>
   );
 }

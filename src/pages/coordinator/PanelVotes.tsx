@@ -216,7 +216,7 @@ export default function PanelVotes() {
                     <span className="bdg bdg-a" style={{ fontSize: '9px' }}>AWAITING PANEL</span>
                   </div>
                   <div style={{ fontSize: '13px', color: '#475569', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                    <div><b>Amount Requested:</b> <span style={{ color: 'var(--teal)', fontWeight: 900 }}>₹{(loan.loan_amount_requested || loan.amt).toLocaleString()}</span></div>
+                    <div><b>Amount Requested:</b> <span style={{ color: 'var(--teal)', fontWeight: 900 }}>₹{(loan.loan_amount_requested || loan.amt).toLocaleString('en-IN')}</span></div>
                     <div><b>Tenure:</b> {loan.repayment_period_months || loan.months || 12} Months</div>
                     <div style={{ gridColumn: 'span 2' }}><b>Purpose:</b> {loan.purpose || loan.purpDesc}</div>
                   </div>

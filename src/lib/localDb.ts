@@ -857,7 +857,7 @@ export const localDb = {
           action: 'Payment Verified',
           by: adminBy || 'System',
           date: new Date().toLocaleString(),
-          note: `Installment #${monthIdx + 1} approved for ₹${finalAmt.toLocaleString()}.`,
+          note: `Installment #${monthIdx + 1} approved for ₹${finalAmt.toLocaleString('en-IN')}.`,
           category: 'repayment'
         });
       }

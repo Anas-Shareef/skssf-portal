@@ -754,12 +754,12 @@ export default function Repayments() {
 
         {/* 3. Outstanding */}
         <div style={{
-          background: '#0e1328',
-          border: '1px solid #312e81',
+          background: 'var(--brand-950)',
+          border: '1px solid var(--brand-800)',
           borderRadius: 14,
           padding: '18px 20px'
         }}>
-          <div style={{ fontSize: 11, fontWeight: 800, color: '#6366f1', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: 8 }}>
+          <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--brand-400)', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: 8 }}>
             OUTSTANDING
           </div>
           <div style={{ fontSize: 28, fontWeight: 900, color: '#ffffff', letterSpacing: '-0.5px' }}>

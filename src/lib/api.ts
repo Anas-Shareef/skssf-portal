@@ -1677,7 +1677,7 @@ export const api = {
       const remaining = Math.max(0, installmentAmount - alreadyPaid);
 
       if (isNaN(paidAmt) || paidAmt <= 0) throw new Error('Invalid payment amount.');
-      if (paidAmt > remaining) throw new Error(`Payment amount exceeds the remaining installment balance of ₹${remaining.toLocaleString()}.`);
+      if (paidAmt > remaining) throw new Error(`Payment amount exceeds the remaining installment balance of ₹${remaining.toLocaleString('en-IN')}.`);
 
       const newPaidAmt = alreadyPaid + paidAmt;
       const isFullyPaid = newPaidAmt >= installmentAmount;

@@ -3930,7 +3930,7 @@ ON CONFLICT (name) DO NOTHING;`}</pre>
                       <div style={{ width: `${availPercent}%`, background: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: '11px', fontWeight: 900 }}>
                         {availPercent > 12 ? `${availPercent}% Available` : ''}
                       </div>
-                      <div style={{ width: `${outPercent}%`, background: '#3b82f6', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: '11px', fontWeight: 900 }}>
+                      <div style={{ width: `${outPercent}%`, background: 'var(--brand-600)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: '11px', fontWeight: 900 }}>
                         {outPercent > 12 ? `${outPercent}% Out` : ''}
                       </div>
                     </div>
@@ -3942,7 +3942,7 @@ ON CONFLICT (name) DO NOTHING;`}</pre>
                       </div>
                       <div>
                         <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>CHECKED OUT</div>
-                        <div style={{ fontSize: '16px', fontWeight: 900, color: '#3b82f6' }}>{reportCheckedOutUnits} Units ({outPercent}%)</div>
+                        <div style={{ fontSize: '16px', fontWeight: 900, color: 'var(--brand-600)' }}>{reportCheckedOutUnits} Units ({outPercent}%)</div>
                       </div>
                     </div>
                   </div>
@@ -3997,7 +3997,7 @@ ON CONFLICT (name) DO NOTHING;`}</pre>
                     
                     <div style={{ display: 'flex', alignItems: 'flex-end', height: '56px', gap: '12px', margin: '8px 0' }}>
                       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
-                        <div style={{ height: `${Math.max(6, Math.min(56, (reportCheckedOutInPeriod / (reportTransactionsCount || 1)) * 56))}px`, width: '100%', background: '#3b82f6', borderRadius: '4px' }} />
+                        <div style={{ height: `${Math.max(6, Math.min(56, (reportCheckedOutInPeriod / (reportTransactionsCount || 1)) * 56))}px`, width: '100%', background: 'var(--brand-600)', borderRadius: '4px' }} />
                         <span style={{ fontSize: '10px', color: '#64748b', fontWeight: 700 }}>Out ({reportCheckedOutInPeriod})</span>
                       </div>
                       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
@@ -4136,7 +4136,7 @@ ON CONFLICT (name) DO NOTHING;`}</pre>
                                 </td>
                                 <td style={{ padding: '14px', textAlign: 'center', fontWeight: 700 }}>{p.total_stock}</td>
                                 <td style={{ padding: '14px', textAlign: 'center', color: '#10b981', fontWeight: 800 }}>{p.available_stock}</td>
-                                <td style={{ padding: '14px', textAlign: 'center', color: '#3b82f6', fontWeight: 800 }}>{outCount}</td>
+                                <td style={{ padding: '14px', textAlign: 'center', color: 'var(--brand-600)', fontWeight: 800 }}>{outCount}</td>
                                 <td style={{ padding: '14px' }}>
                                   {isOut ? (
                                     <span style={{ padding: '3px 8px', borderRadius: '20px', fontSize: '10.5px', fontWeight: 900, background: '#fef2f2', color: '#dc2626' }}>🔴 Out of Stock</span>

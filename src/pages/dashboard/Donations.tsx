@@ -87,8 +87,8 @@ export default function Donations() {
               </div>
               
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 600, color: 'var(--dark2)', marginBottom: '5px', marginTop: '16px' }}>
-                <span>Achieved: ₹{collected.toLocaleString()}</span>
-                <span>Target: ₹{target.toLocaleString()}</span>
+                <span>Achieved: ₹{collected.toLocaleString('en-IN')}</span>
+                <span>Target: ₹{target.toLocaleString('en-IN')}</span>
               </div>
               <div className="prog-wrap">
                 <div className="prog-bar" style={{ width: `${prog}%`, background: prog >= 100 ? 'var(--green)' : 'var(--teal)' }}></div>
@@ -124,7 +124,7 @@ export default function Donations() {
                   <tr key={d.id}>
                     <td><b>{d.donor}</b><br /><span style={{ fontSize: '11px', color: 'var(--muted)' }}>{d.donorType}</span></td>
                     <td>{campaigns.find(c => c.id === d.campaignId)?.title || 'Unknown'}</td>
-                    <td style={{ fontWeight: 600 }}>₹{(d.amt || 0).toLocaleString()}</td>
+                    <td style={{ fontWeight: 600 }}>₹{(d.amt || 0).toLocaleString('en-IN')}</td>
                     <td style={{ fontSize: '12px', color: 'var(--muted)' }}>{d.date}</td>
                   </tr>
                 ))
@@ -206,7 +206,7 @@ export default function Donations() {
         open={confirmLog}
         icon="💝"
         title="Record this Donation?"
-        message={`Confirming ₹${Number(donationAmt).toLocaleString()} donation from ${donorName} for "${selectedCampaignName}".`}
+        message={`Confirming ₹${Number(donationAmt).toLocaleString('en-IN')} donation from ${donorName} for "${selectedCampaignName}".`}
         confirmLabel="Yes, Record"
         cancelLabel="Cancel"
         onConfirm={handleAddDonation}

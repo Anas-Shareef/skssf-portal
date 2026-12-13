@@ -133,7 +133,7 @@ export default function CoordinatorLoans() {
                       <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>{l.requester_phone || l.phone}</div>
                     </td>
                     <td style={{ padding: '16px', fontWeight: 900, color: 'var(--teal)', fontSize: '15px' }}>
-                      ₹{(l.loan_amount_requested || l.amt).toLocaleString()}
+                      ₹{(l.loan_amount_requested || l.amt).toLocaleString('en-IN')}
                     </td>
                     <td style={{ padding: '16px', color: '#475569', fontSize: '13px', fontWeight: 700 }}>
                       {l.profiles?.name || 'Manual Admin'}

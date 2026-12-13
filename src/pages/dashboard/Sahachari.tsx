@@ -63,7 +63,7 @@ export default function Sahachari() {
             <div className="sc-ic g">✅</div>
             <span className={`sc-trend ${collectionsRate >= 70 ? 'up' : 'dn'}`}>{collectionsRate}%</span>
           </div>
-          <div className="sc-num">₹{collectedThisMonth.toLocaleString()}</div>
+          <div className="sc-num">₹{collectedThisMonth.toLocaleString('en-IN')}</div>
           <div className="sc-lbl">Collected this month</div>
         </div>
         <div className="sc">
@@ -71,14 +71,14 @@ export default function Sahachari() {
             <div className="sc-ic r">❗</div>
             <span className="sc-trend dn">{defaultersCount} missed</span>
           </div>
-          <div className="sc-num">₹{(defaultersCount * 50).toLocaleString()}</div>
+          <div className="sc-num">₹{(defaultersCount * 50).toLocaleString('en-IN')}</div>
           <div className="sc-lbl">Outstanding dues</div>
         </div>
         <div className="sc">
           <div className="sc-top">
             <div className="sc-ic t">🤝</div>
           </div>
-          <div className="sc-num">₹{totalBalance.toLocaleString()}</div>
+          <div className="sc-num">₹{totalBalance.toLocaleString('en-IN')}</div>
           <div className="sc-lbl">Total Fund {isMember ? 'My' : ''} Balance</div>
         </div>
         <div className="sc">

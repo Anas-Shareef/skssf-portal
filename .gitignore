@@ -39,3 +39,4 @@ bazel-out
 
 .vercel
 .env*
+supabase/.temp/

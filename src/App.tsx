@@ -24,6 +24,7 @@ import PublicLoanRequest from './pages/PublicLoanRequest';
 import PublicLoanServices from './pages/PublicLoanServices';
 import ApplicantTracking from './pages/ApplicantTracking';
 import WitnessVerify from './pages/WitnessVerify';
+import StyleGuide from './pages/StyleGuide';
 
 // Admin-filed loan application
 import AdminNewLoanApplication from './pages/dashboard/AdminNewLoanApplication';
@@ -76,6 +77,7 @@ function App() {
           {/* ── Public Catalog (no auth, no role) ── */}
           <Route path="/catalog" element={<PublicCatalog />} />
           <Route path="/catalog/:itemId" element={<PublicCatalogDetail />} />
+          <Route path="/style-guide" element={<StyleGuide />} />
 
           {/* ── Super Admin Dashboard ── */}
           <Route

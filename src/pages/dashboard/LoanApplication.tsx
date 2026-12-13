@@ -200,7 +200,7 @@ export default function LoanApplication() {
 
           <button
             onClick={handleSmsShare}
-            style={{ flex: 1, padding: '12px 18px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: '14px', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontSize: '14px' }}
+            style={{ flex: 1, padding: '12px 18px', background: 'var(--brand-700)', color: '#fff', border: 'none', borderRadius: '14px', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontSize: '14px' }}
           >
             <Send size={16} /> Share via SMS
           </button>

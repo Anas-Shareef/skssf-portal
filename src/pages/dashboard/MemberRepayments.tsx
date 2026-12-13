@@ -124,7 +124,7 @@ export default function MemberRepayments() {
     const balance = selectedInst.amount_due - (selectedInst.amount_paid || 0);
 
     if (isNaN(paidVal) || paidVal <= 0 || paidVal > balance) {
-      showToast('e', `Payment amount cannot exceed remaining balance of ₹${balance.toLocaleString()}`);
+      showToast('e', `Payment amount cannot exceed remaining balance of ₹${balance.toLocaleString('en-IN')}`);
       return;
     }
 
@@ -229,26 +229,26 @@ export default function MemberRepayments() {
 
       {/* 4 Stats Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '28px' }}>
-        <div className="card" style={{ padding: '20px', borderRadius: '20px', background: '#fff', border: '1.5px solid #e2e8f0' }}>
-          <div style={{ fontSize: '11px', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Due This Month</div>
-          <div style={{ fontSize: '24px', fontWeight: 950, color: '#3b82f6', marginTop: '4px' }}>₹{Number(dueThisMonthAmt).toLocaleString()}</div>
+        <div className="card" style={{ padding: '20px', borderRadius: '20px', background: 'var(--surface)', border: '1px solid var(--border)' }}>
+          <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--ink-500)', textTransform: 'uppercase' }}>Due This Month</div>
+          <div style={{ fontSize: '24px', fontWeight: 950, color: 'var(--brand-700)', marginTop: '4px' }}>₹{Number(dueThisMonthAmt).toLocaleString('en-IN')}</div>
         </div>
 
         <div className="card" style={{ padding: '20px', borderRadius: '20px', background: '#fff', border: '1.5px solid #e2e8f0' }}>
           <div style={{ fontSize: '11px', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Overdue</div>
           <div style={{ fontSize: '24px', fontWeight: 950, color: '#ef4444', marginTop: '4px' }}>
-            {overdueList.length} <span style={{ fontSize: '13px', fontWeight: 700 }}>(₹{Number(overdueTotalAmt).toLocaleString()})</span>
+            {overdueList.length} <span style={{ fontSize: '13px', fontWeight: 700 }}>(₹{Number(overdueTotalAmt).toLocaleString('en-IN')})</span>
           </div>
         </div>
 
         <div className="card" style={{ padding: '20px', borderRadius: '20px', background: '#fff', border: '1.5px solid #e2e8f0' }}>
           <div style={{ fontSize: '11px', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Paid This Month</div>
-          <div style={{ fontSize: '24px', fontWeight: 950, color: '#10b981', marginTop: '4px' }}>₹{Number(paidThisMonthAmt).toLocaleString()}</div>
+          <div style={{ fontSize: '24px', fontWeight: 950, color: '#10b981', marginTop: '4px' }}>₹{Number(paidThisMonthAmt).toLocaleString('en-IN')}</div>
         </div>
 
         <div className="card" style={{ padding: '20px', borderRadius: '20px', background: '#fff', border: '1.5px solid #e2e8f0' }}>
           <div style={{ fontSize: '11px', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Total Outstanding</div>
-          <div style={{ fontSize: '24px', fontWeight: 950, color: '#0f172a', marginTop: '4px' }}>₹{Number(totalOutstandingAmt).toLocaleString()}</div>
+          <div style={{ fontSize: '24px', fontWeight: 950, color: '#0f172a', marginTop: '4px' }}>₹{Number(totalOutstandingAmt).toLocaleString('en-IN')}</div>
         </div>
       </div>
 
@@ -326,7 +326,7 @@ export default function MemberRepayments() {
                           {new Date(inst.due_date).toLocaleDateString()}
                         </td>
                         <td style={{ padding: '16px 18px', fontWeight: 950, color: 'var(--teal)', fontSize: '15px' }}>
-                          ₹{Number(dueAmt).toLocaleString()}
+                          ₹{Number(dueAmt).toLocaleString('en-IN')}
                         </td>
                         <td style={{ padding: '16px 18px', fontSize: '13px' }}>
                           <span style={{ fontWeight: 800, color: isWithin7Days ? '#d97706' : '#475569' }}>
@@ -395,13 +395,13 @@ export default function MemberRepayments() {
                           {new Date(inst.due_date).toLocaleDateString()}
                         </td>
                         <td style={{ padding: '16px 18px', fontWeight: 950, color: '#ef4444', fontSize: '15px' }}>
-                          ₹{Number(dueAmt).toLocaleString()}
+                          ₹{Number(dueAmt).toLocaleString('en-IN')}
                         </td>
                         <td style={{ padding: '16px 18px', fontSize: '13px', fontWeight: 900, color: '#ef4444' }}>
                           {daysOverdue} days overdue
                         </td>
                         <td style={{ padding: '16px 18px', fontSize: '13px', fontWeight: 800, color: '#475569' }}>
-                          ₹{Number(inst.amount_paid || 0).toLocaleString()}
+                          ₹{Number(inst.amount_paid || 0).toLocaleString('en-IN')}
                         </td>
                         <td style={{ padding: '16px 18px', textAlign: 'center' }}>
                           <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
@@ -448,7 +448,7 @@ export default function MemberRepayments() {
                     <tr key={inst.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                       <td style={{ padding: '16px 18px', fontWeight: 800, color: '#0f172a' }}>{inst.applicantName}</td>
                       <td style={{ padding: '16px 18px', fontWeight: 800, fontSize: '13px', color: '#475569' }}>#{inst.instalment_number}</td>
-                      <td style={{ padding: '16px 18px', fontWeight: 950, color: '#10b981', fontSize: '15px' }}>₹{Number(inst.amount_paid).toLocaleString()}</td>
+                      <td style={{ padding: '16px 18px', fontWeight: 950, color: '#10b981', fontSize: '15px' }}>₹{Number(inst.amount_paid).toLocaleString('en-IN')}</td>
                       <td style={{ padding: '16px 18px', fontSize: '13px', color: '#475569' }}>{inst.payment_date ? new Date(inst.payment_date).toLocaleDateString() : '—'}</td>
                       <td style={{ padding: '16px 18px', fontSize: '13px', color: '#475569', fontWeight: 700 }}>{inst.payment_method || 'Cash'}</td>
                       <td style={{ padding: '16px 18px', fontSize: '13px', color: '#64748b', fontStyle: inst.reference_note ? 'normal' : 'italic' }}>
@@ -485,7 +485,7 @@ export default function MemberRepayments() {
                   required
                 />
                 <div style={{ fontSize: '11px', color: '#64748b', marginTop: '3px' }}>
-                  Remaining Due: ₹{Number(selectedInst.amount_due - (selectedInst.amount_paid || 0)).toLocaleString()}
+                  Remaining Due: ₹{Number(selectedInst.amount_due - (selectedInst.amount_paid || 0)).toLocaleString('en-IN')}
                 </div>
               </div>
 

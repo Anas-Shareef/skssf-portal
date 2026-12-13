@@ -8,6 +8,7 @@
     "build": "vite build",
     "full-build": "npm run build",
     "lint": "eslint . || exit 0",
+    "check:colors": "node scripts/check-colors.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -1,11 +1,10 @@
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, ShieldCheck, Landmark, Globe } from 'lucide-react';
+import { BrandLogo } from '../components/BrandLogo';
 import LaunchPreloader from '../components/LaunchPreloader';
 import { useState } from 'react';
 
 import sayyidPhoto from '../assets/jifri thangal.jpg';
-
-const SKSSF_LOGO = `data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgdmlld0JveD0iMCAwIDEwMCAxMDAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIGQ9Ik01MCA1TDg5IDI3LjdWNzIuM0w1MCA5NUwxMSA3Mi4zVjI3LjdMNTAgNVoiIGZpbGw9IndoaXRlIiBzdHJva2U9IiMxNDBCOEE2IiBzdHJva2Utd2lkdGg9IjQiLz4KPHBhdGggZD0iTTUwIDVMODkgMjcuN0w3My41IDM3TDUwIDE5LjVMMjYuNSAzN0wxMSAyNy43TDUwIDVaIiBmaWxsPSIjMDdBQUUxIi8+CjxwYXRoIGQ9Ik0xMSA3Mi4zTDUwIDk1TDg5IDcyLjNMODkgNjAuNUw1MCA4My41TDExIDYwLjVWMTcuM1oiIGZpbGw9IiMxNUEzNEEiLz4KPGcgY2xhc3M9Im1vc3F1ZSI+CjxwYXRoIGQ9Ik0zOCA3MEg2M0w2Mi41IDQ4QzYyLjUgNDggNTggMzggNTAgMzhDNDIgMzggMzcuNSA0OCAzNy41IDQ4TDY4IDcwWiIgZmlsbD0iIzMzMyIvPgo8cmVjdCB4PSIzNCIgeT0iNDgiIHdpZHRoPSIzIiBoZWlnaHQ9IjI1IiBmaWxsPSIjMzMzIi8+CjxjaXJjbGUgY3g9IjM1LjUiIGN5PSI0NyIgcj0iMS41IiBmaWxsPSIjMzMzIi8+CjwvZz4KPHBhdGggZD0iTTcwIDM1QzcwIDM4LjMxMzcgNjcuMzEzNyA0MSA2NCA0MUM2MC42ODYzIDQxIDU4IDM4LjMxMzcgNTggMzVDNTggMzEuNjg2MyA2MC42ODYzIDI5IDY0IDI5QzY3LjMxMzcgMjkgNzAgMzEuNjg2MyA3MCAzNVoiIGZpbGw9IiMzMzMiLz4KPC9zdmc+`;
 
 export default function LaunchPage() {
   const navigate = useNavigate();
@@ -61,18 +60,8 @@ export default function LaunchPage() {
           
           {/* Left Side: Ceremonial Content */}
           <div className="ceremonial-text" style={{ animation: 'fadeInLeft 1s ease-out' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '15px', marginBottom: '25px' }}>
-              <div style={{ 
-                width: '50px', height: '50px', background: '#fff', 
-                borderRadius: '12px', boxShadow: '0 8px 25px rgba(13,115,119,0.1)',
-                padding: '7px', display: 'flex', alignItems: 'center', justifyContent: 'center'
-              }}>
-                <img src={SKSSF_LOGO} alt="Logo" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-              </div>
-              <div>
-                <div style={{ fontSize: '16px', fontWeight: 900, color: '#0f172a', letterSpacing: '-0.5px' }}>SKSSF E-GOVERNMENT</div>
-                <div style={{ fontSize: '10px', fontWeight: 700, color: '#0D7377', letterSpacing: '2px' }}>OFFICIAL PORTAL</div>
-              </div>
+            <div style={{ marginBottom: '25px' }}>
+              <BrandLogo size={46} />
             </div>
 
             <h2 className="tagline" style={{ 

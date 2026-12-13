@@ -434,7 +434,7 @@ export default function MemberInbox() {
 
                   <div style={{ margin: '12px 0 8px 0', padding: '10px 14px', background: '#f8fafc', borderRadius: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontSize: '12px', fontWeight: 800, color: '#475569' }}>Requested Amount:</span>
-                    <span style={{ fontSize: '16px', fontWeight: 950, color: 'var(--teal)' }}>₹{Number(amount).toLocaleString()}</span>
+                    <span style={{ fontSize: '16px', fontWeight: 950, color: 'var(--teal)' }}>₹{Number(amount).toLocaleString('en-IN')}</span>
                   </div>
 
                   <div style={{ fontSize: '13px', color: '#475569', lineHeight: 1.4 }}>
@@ -550,11 +550,11 @@ export default function MemberInbox() {
               <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '16px', border: '1px solid #e2e8f0' }}>
                   <h4 style={{ margin: '0 0 10px 0', fontSize: '13px', fontWeight: 900, color: '#0f172a', textTransform: 'uppercase' }}>Section B — Loan Specifications</h4>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', fontSize: '13px' }}>
-                  <div><b>Requested Amount:</b> <span style={{ color: 'var(--teal)', fontWeight: 900 }}>₹{Number(selectedRequest.loan_amount_requested || selectedRequest.approximate_amount || 0).toLocaleString()}</span></div>
+                  <div><b>Requested Amount:</b> <span style={{ color: 'var(--teal)', fontWeight: 900 }}>₹{Number(selectedRequest.loan_amount_requested || selectedRequest.approximate_amount || 0).toLocaleString('en-IN')}</span></div>
                   <div><b>Repayment Period:</b> {selectedRequest.repayment_period_months || 12} Months</div>
                   {selectedRequest.applicant_occupation && <div><b>Occupation:</b> {selectedRequest.applicant_occupation}</div>}
                   {selectedRequest.applicant_employer_name && <div><b>Employer:</b> {selectedRequest.applicant_employer_name}</div>}
-                  <div><b>Monthly Income:</b> {selectedRequest.monthly_income ? `₹${Number(selectedRequest.monthly_income).toLocaleString()}` : 'Not provided'}</div>
+                  <div><b>Monthly Income:</b> {selectedRequest.monthly_income ? `₹${Number(selectedRequest.monthly_income).toLocaleString('en-IN')}` : 'Not provided'}</div>
                   {selectedRequest.income_source && <div><b>Income Source:</b> {selectedRequest.income_source}</div>}
                   <div><b>Existing Debts:</b> {selectedRequest.existing_debts ? `Yes — ${selectedRequest.existing_debts_detail || ''}` : 'No'}</div>
                   {selectedRequest.loan_purpose_category && <div><b>Purpose Category:</b> {selectedRequest.loan_purpose_category}</div>}
@@ -597,7 +597,7 @@ export default function MemberInbox() {
                           '',
                           'SKSSF Poyanad Branch (Reg No: 2773) — Interest-Free Loan',
                           '',
-                          `${applicant} has listed you as a Witness for an Interest-Free Loan (₹${Number(selectedRequest.loan_amount_requested || selectedRequest.approximate_amount || 30000).toLocaleString()}) at SKSSF Poyanad Branch.`,
+                          `${applicant} has listed you as a Witness for an Interest-Free Loan (₹${Number(selectedRequest.loan_amount_requested || selectedRequest.approximate_amount || 30000).toLocaleString('en-IN')}) at SKSSF Poyanad Branch.`,
                           '',
                           'Please open your personal verification link to confirm or decline:',
                           result.link.url,
